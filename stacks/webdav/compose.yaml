@@ -1,0 +1,41 @@
+services:
+  webdav:
+    container_name: webdav
+    image: rclone/rclone:1.76.0
+    restart: unless-stopped
+    command:
+      - serve
+      - webdav
+      - /data
+      - --addr=:8080
+      - --config=/dev/null
+      - --htpasswd=/run/webdav/htpasswd
+    user: "1009:1009"
+    healthcheck:
+      test: ["CMD-SHELL", "busybox wget -Y off -S -O /dev/null http://127.0.0.1:8080/ 2>&1 | grep -Eq 'HTTP/[0-9.]+ 401([[:space:]]|$$)'"]
+      start_period: 10s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "proxy"
+      traefik.http.routers.webdav.rule: "Host(`webdav.zech.co`)"
+      traefik.http.routers.webdav.entrypoints: "websecure"
+      traefik.http.routers.webdav.tls: "true"
+      traefik.http.routers.webdav.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.webdav.loadbalancer.server.port: "8080"
+    volumes:
+      - ../../appdata/webdav/data:/data
+      - type: bind
+        source: ../../appdata/webdav/htpasswd
+        target: /run/webdav/htpasswd
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
