@@ -11,16 +11,12 @@ Run these commands from `stacks/webdav` on the Docker host. The `htpasswd`
 utility must be installed. Enter the WebDAV password when prompted.
 
 ```bash
-sudo install -d -m 0700 -o 1009 -g 1009 ../../appdata/webdav/data ../../appdata/webdav/data/floccus
-sudo sh -c 'umask 077; test ! -e "$1" && htpasswd -cB "$1" floccus' sh ../../appdata/webdav/htpasswd
-sudo chown 1009:1009 ../../appdata/webdav/htpasswd
+sudo install -d -m 0700 -o 1009 -g 1009 /opt/docker/appdata/webdav/data /opt/docker/appdata/webdav/data/floccus
+sudo sh -c 'umask 077; test ! -e "$1" && htpasswd -cB "$1" floccus' sh /opt/docker/appdata/webdav/htpasswd
+sudo chown 1009:1009 /opt/docker/appdata/webdav/htpasswd
 docker compose --env-file /dev/null config
 docker compose --env-file /dev/null up -d
 ```
-
-Ensure `webdav.zech.co` resolves to Traefik from each client. Create the data
-directory with the ownership shown above so rclone can write to it. Compose
-blocks startup if the password file is missing.
 
 ## floccus
 
@@ -36,6 +32,3 @@ the password.
 curl -sS -o /dev/null -w '%{http_code}\n' https://webdav.zech.co/
 curl -sS -o /dev/null -w '%{http_code}\n' -u floccus -X PROPFIND -H 'Depth: 0' https://webdav.zech.co/floccus/
 ```
-
-Sync a test bookmark from one floccus profile and verify it appears in the
-second profile.
