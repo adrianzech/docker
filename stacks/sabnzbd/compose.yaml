@@ -33,11 +33,8 @@ services:
       - /mnt/downloads:/downloads
     networks:
       - proxy
-      - proxy-prod
 
 networks:
   proxy:
-    external: true
-
-  proxy-prod:
+    name: proxy-prod
     external: true

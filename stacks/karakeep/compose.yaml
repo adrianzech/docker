@@ -48,7 +48,6 @@ services:
       - ../../appdata/karakeep/data:/data
     networks:
       - proxy
-      - proxy-prod
       - internal
     depends_on:
       meilisearch:
@@ -70,9 +69,7 @@ services:
 
 networks:
   proxy:
-    external: true
-
-  proxy-prod:
+    name: proxy-prod
     external: true
 
   internal:

@@ -44,7 +44,6 @@ services:
       - ../../appdata/freshrss/config:/config
     networks:
       - proxy
-      - proxy-prod
       - internal
     depends_on:
       database:
@@ -52,9 +51,7 @@ services:
 
 networks:
   proxy:
-    external: true
-
-  proxy-prod:
+    name: proxy-prod
     external: true
 
   database-backup:

@@ -50,14 +50,11 @@ services:
       - ../../appdata/seerr/config:/app/config
     networks:
       - proxy
-      - proxy-prod
       - internal
 
 networks:
   proxy:
-    external: true
-
-  proxy-prod:
+    name: proxy-prod
     external: true
 
   database-backup:

@@ -8,14 +8,8 @@ __pycache__/
 *.py[cod]
 
 appdata/*
-!appdata/traefik/
 !appdata/traefik-edge/
 !appdata/dynacat/
-
-appdata/traefik/*
-!appdata/traefik/dynamic/
-!appdata/traefik/dynamic/**
-!appdata/traefik/traefik.yml
 
 appdata/traefik-edge/*
 !appdata/traefik-edge/dynamic/

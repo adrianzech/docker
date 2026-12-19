@@ -22,14 +22,11 @@ services:
       - ../../appdata/databasus:/databasus-data
     networks:
       - proxy
-      - proxy-prod
       - database-backup
 
 networks:
   proxy:
-    external: true
-
-  proxy-prod:
+    name: proxy-prod
     external: true
 
   database-backup:

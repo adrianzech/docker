@@ -27,7 +27,6 @@ services:
       - ../../appdata/profilarr/config:/config
     networks:
       - proxy
-      - proxy-prod
       - internal
     depends_on:
       parser:
@@ -48,9 +47,7 @@ services:
 
 networks:
   proxy:
-    external: true
-
-  proxy-prod:
+    name: proxy-prod
     external: true
 
   internal:

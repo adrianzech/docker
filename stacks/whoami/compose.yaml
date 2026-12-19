@@ -4,7 +4,7 @@ services:
     image: traefik/whoami:v1.12.0
     restart: unless-stopped
     labels:
-      kop.pilot: "true"
+      kop.enable: "true"
       traefik.enable: "true"
       traefik.docker.network: "proxy-dev"
       traefik.http.routers.whoami.rule: "Host(`kop-test.zech.co`)"
@@ -14,8 +14,9 @@ services:
       traefik.http.routers.whoami.middlewares: "security-headers@file,compression@file"
       traefik.http.services.whoami.loadbalancer.server.port: "80"
     networks:
-      - proxy-dev
+      - proxy
 
 networks:
-  proxy-dev:
+  proxy:
+    name: proxy-dev
     external: true

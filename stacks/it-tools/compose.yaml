@@ -14,11 +14,8 @@ services:
       traefik.http.services.it-tools.loadbalancer.server.port: "8080"
     networks:
       - proxy
-      - proxy-prod
 
 networks:
   proxy:
-    external: true
-
-  proxy-prod:
+    name: proxy-prod
     external: true

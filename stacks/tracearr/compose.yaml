@@ -63,7 +63,6 @@ services:
       - ../../appdata/tracearr/backups:/data/backup
     networks:
       - proxy
-      - proxy-prod
       - internal
     depends_on:
       database:
@@ -73,9 +72,7 @@ services:
 
 networks:
   proxy:
-    external: true
-
-  proxy-prod:
+    name: proxy-prod
     external: true
 
   database-backup:
