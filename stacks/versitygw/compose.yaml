@@ -10,8 +10,9 @@ services:
       timeout: 5s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       # Web UI
       traefik.http.routers.versitygw-web.rule: "Host(`web.s3.zech.co`)"
       traefik.http.routers.versitygw-web.entrypoints: "websecure"
@@ -47,7 +48,11 @@ services:
       - ../../appdata/versitygw/metadata:/data/metadata
     networks:
       - proxy
+      - proxy-prod
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true

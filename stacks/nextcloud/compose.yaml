@@ -45,8 +45,9 @@ services:
       timeout: 10s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.nextcloud.rule: "Host(`cloud.zech.co`)"
       traefik.http.routers.nextcloud.entrypoints: "websecure"
       traefik.http.routers.nextcloud.tls: "true"
@@ -65,6 +66,7 @@ services:
       - /mnt/cloud:/var/www/html/data
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       database:
@@ -105,8 +107,9 @@ services:
       timeout: 10s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.nextcloud-office.rule: "Host(`office.zech.co`)"
       traefik.http.routers.nextcloud-office.entrypoints: "websecure"
       traefik.http.routers.nextcloud-office.tls: "true"
@@ -120,6 +123,7 @@ services:
       - ../../appdata/nextcloud/euro-office/config:/etc/euro-office/documentserver
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       nextcloud:
@@ -127,6 +131,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   database-backup:

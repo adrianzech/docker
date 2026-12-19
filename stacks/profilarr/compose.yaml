@@ -10,8 +10,9 @@ services:
       timeout: 5s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.profilarr.rule: "Host(`profilarr.zech.co`)"
       traefik.http.routers.profilarr.entrypoints: "websecure"
       traefik.http.routers.profilarr.tls: "true"
@@ -26,6 +27,7 @@ services:
       - ../../appdata/profilarr/config:/config
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       parser:
@@ -46,6 +48,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   internal:

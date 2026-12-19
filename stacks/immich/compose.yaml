@@ -41,8 +41,9 @@ services:
     image: ghcr.io/immich-app/immich-server:v4.0.0
     restart: unless-stopped
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.immich.rule: "Host(`photos.zech.co`)"
       traefik.http.routers.immich.entrypoints: "websecure"
       traefik.http.routers.immich.tls: "true"
@@ -62,6 +63,7 @@ services:
       - /etc/localtime:/etc/localtime:ro
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       database:
@@ -80,6 +82,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   database-backup:

@@ -46,8 +46,9 @@ services:
       timeout: 5s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.tracearr.rule: "Host(`tracearr.zech.co`)"
       traefik.http.routers.tracearr.entrypoints: "websecure"
       traefik.http.routers.tracearr.tls: "true"
@@ -62,6 +63,7 @@ services:
       - ../../appdata/tracearr/backups:/data/backup
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       database:
@@ -71,6 +73,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   database-backup:

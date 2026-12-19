@@ -4,8 +4,9 @@ services:
     image: ghcr.io/chr0nzz/traefik-manager:1.16.3
     restart: unless-stopped
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.traefik-manager.rule: "Host(`traefik-manager.zech.co`)"
       traefik.http.routers.traefik-manager.entrypoints: "websecure"
       traefik.http.routers.traefik-manager.tls: "true"
@@ -27,6 +28,7 @@ services:
       - ../../appdata/traefik/logs/access.log:/app/logs/access.log:ro
     networks:
       - proxy
+      - proxy-prod
       - socket-proxy
 
   socket-proxy:
@@ -49,6 +51,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   socket-proxy:

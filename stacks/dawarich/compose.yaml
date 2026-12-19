@@ -48,8 +48,9 @@ services:
       timeout: 5s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.dawarich.rule: "Host(`dawarich.zech.co`)"
       traefik.http.routers.dawarich.entrypoints: "websecure"
       traefik.http.routers.dawarich.tls: "true"
@@ -70,6 +71,7 @@ services:
       - ../../appdata/dawarich/storage:/var/app/storage
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       database:
@@ -79,6 +81,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   database-backup:

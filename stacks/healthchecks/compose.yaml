@@ -24,8 +24,9 @@ services:
     image: healthchecks/healthchecks:v5.1
     restart: unless-stopped
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.healthchecks.rule: "Host(`healthchecks.zech.co`)"
       traefik.http.routers.healthchecks.entrypoints: "websecure"
       traefik.http.routers.healthchecks.tls: "true"
@@ -42,6 +43,7 @@ services:
       DB_PASSWORD: ${DATABASE_PASSWORD}
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       database:
@@ -49,6 +51,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   database-backup:

@@ -30,8 +30,9 @@ services:
       timeout: 3s
       retries: 3
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.seerr.rule: "Host(`seerr.zech.co`)"
       traefik.http.routers.seerr.entrypoints: "websecure"
       traefik.http.routers.seerr.tls: "true"
@@ -49,10 +50,14 @@ services:
       - ../../appdata/seerr/config:/app/config
     networks:
       - proxy
+      - proxy-prod
       - internal
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   database-backup:

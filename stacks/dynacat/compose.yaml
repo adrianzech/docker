@@ -37,8 +37,9 @@ services:
       timeout: 5s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.dynacat.rule: "Host(`dashboard.zech.co`)"
       traefik.http.routers.dynacat.entrypoints: "websecure"
       traefik.http.routers.dynacat.tls: "true"
@@ -52,6 +53,7 @@ services:
       - ../../appdata/dynacat/data:/app/data
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       caldav-bridge:
@@ -59,6 +61,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   internal:

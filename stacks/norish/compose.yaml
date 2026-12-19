@@ -46,8 +46,9 @@ services:
       timeout: 15s
       retries: 3
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.norish.rule: "Host(`norish.zech.co`)"
       traefik.http.routers.norish.entrypoints: "websecure"
       traefik.http.routers.norish.tls: "true"
@@ -63,6 +64,7 @@ services:
       - ../../appdata/norish/uploads:/app/uploads
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       database:
@@ -83,6 +85,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   database-backup:

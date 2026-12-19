@@ -10,8 +10,9 @@ services:
       timeout: 5s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.sabnzbd.rule: "Host(`sabnzbd.zech.co`)"
       traefik.http.routers.sabnzbd.entrypoints: "websecure"
       traefik.http.routers.sabnzbd.tls: "true"
@@ -32,7 +33,11 @@ services:
       - /mnt/downloads:/downloads
     networks:
       - proxy
+      - proxy-prod
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true

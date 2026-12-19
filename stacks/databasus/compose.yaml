@@ -10,8 +10,9 @@ services:
       timeout: 5s
       retries: 3
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.databasus.rule: "Host(`databasus.zech.co`)"
       traefik.http.routers.databasus.entrypoints: "websecure"
       traefik.http.routers.databasus.tls: "true"
@@ -21,10 +22,14 @@ services:
       - ../../appdata/databasus:/databasus-data
     networks:
       - proxy
+      - proxy-prod
       - database-backup
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   database-backup:

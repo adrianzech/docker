@@ -10,8 +10,9 @@ services:
       timeout: 5s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.prowlarr.rule: "Host(`prowlarr.zech.co`)"
       traefik.http.routers.prowlarr.entrypoints: "websecure"
       traefik.http.routers.prowlarr.tls: "true"
@@ -31,7 +32,11 @@ services:
       - ../../appdata/prowlarr/config:/config
     networks:
       - proxy
+      - proxy-prod
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true

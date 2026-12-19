@@ -31,14 +31,16 @@ services:
       - "5514:5514/udp"
       - "127.0.0.1:11084:11084"
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.unifi.rule: "Host(`unifi.zech.co`)"
       traefik.http.routers.unifi.entrypoints: "websecure"
       traefik.http.routers.unifi.tls: "true"
       traefik.http.routers.unifi.middlewares: "security-headers@file,compression@file"
       traefik.http.services.unifi.loadbalancer.server.port: "443"
       traefik.http.services.unifi.loadbalancer.server.scheme: "https"
+      traefik.http.services.unifi.loadbalancer.serverstransport: "self-signed-backend@file"
     environment:
       UOS_SYSTEM_IP: unifi.zech.co
     volumes:
@@ -58,7 +60,11 @@ services:
       - /var../unifi/tmp:size=64m
     networks:
       - proxy
+      - proxy-prod
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true

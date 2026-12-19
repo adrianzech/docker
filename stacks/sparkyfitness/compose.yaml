@@ -52,8 +52,9 @@ services:
     image: codewithcj/sparkyfitness:v1.13.2
     restart: unless-stopped
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.sparkyfitness.rule: "Host(`health.zech.co`)"
       traefik.http.routers.sparkyfitness.entrypoints: "websecure"
       traefik.http.routers.sparkyfitness.tls: "true"
@@ -65,12 +66,16 @@ services:
       SPARKY_FITNESS_SERVER_PORT: 3010
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       - server
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   internal:

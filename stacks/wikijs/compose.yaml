@@ -30,8 +30,9 @@ services:
       timeout: 5s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.wikijs.rule: "Host(`wiki.zech.co`)"
       traefik.http.routers.wikijs.entrypoints: "websecure"
       traefik.http.routers.wikijs.tls: "true"
@@ -48,6 +49,7 @@ services:
       - ../../appdata/wikijs/data:/wiki/data
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       database:
@@ -55,6 +57,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   database-backup:
