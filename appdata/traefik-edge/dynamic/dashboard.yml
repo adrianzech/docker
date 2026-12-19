@@ -1,0 +1,10 @@
+http:
+  routers:
+    traefik:
+      rule: Host(`traefik.zech.co`)
+      entryPoints:
+        - websecure
+      service: api@internal
+      middlewares:
+        - internal-only
+      tls: {}

@@ -30,18 +30,24 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "2222:2222"
       - "127.0.0.1:8080:8080"
     environment:
       TRAEFIK_GLOBAL_CHECKNEWVERSION: "false"
       TRAEFIK_GLOBAL_SENDANONYMOUSUSAGE: "false"
+      TRAEFIK_GLOBAL_ALIASHEADERSSTRATEGY: delete
       TRAEFIK_API_DASHBOARD: "true"
       TRAEFIK_API_INSECURE: "true"
       TRAEFIK_PING: "true"
       TRAEFIK_LOG_LEVEL: INFO
+      TRAEFIK_ACCESSLOG_FILEPATH: /var/log/traefik/access.log
       TRAEFIK_ENTRYPOINTS_WEB_ADDRESS: ":80"
       TRAEFIK_ENTRYPOINTS_WEB_HTTP_REDIRECTIONS_ENTRYPOINT_TO: websecure
       TRAEFIK_ENTRYPOINTS_WEB_HTTP_REDIRECTIONS_ENTRYPOINT_SCHEME: https
       TRAEFIK_ENTRYPOINTS_WEBSECURE_ADDRESS: ":443"
+      TRAEFIK_ENTRYPOINTS_WEBSECURE_TRANSPORT_RESPONDINGTIMEOUTS_READTIMEOUT: "0s"
+      TRAEFIK_ENTRYPOINTS_WEBSECURE_TRANSPORT_RESPONDINGTIMEOUTS_IDLETIMEOUT: "0s"
+      TRAEFIK_ENTRYPOINTS_FORGEJOSSH_ADDRESS: ":2222"
       TRAEFIK_PROVIDERS_REDIS_ENDPOINTS: traefik-edge-valkey:6379
       TRAEFIK_PROVIDERS_REDIS_PASSWORD: ${TRAEFIK_REDIS_PASSWORD}
       TRAEFIK_PROVIDERS_FILE_DIRECTORY: /etc/traefik/dynamic
@@ -53,8 +59,8 @@ services:
       CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:?Set CF_DNS_API_TOKEN}
     volumes:
       - ../../appdata/traefik-edge/acme:/etc/traefik/acme
-      - ../../appdata/traefik/dynamic/middlewares.yml:/etc/traefik/dynamic/middlewares.yml:ro
-      - ../../appdata/traefik/dynamic/tls.yml:/etc/traefik/dynamic/tls.yml:ro
+      - ../../appdata/traefik-edge/dynamic:/etc/traefik/dynamic:ro
+      - ../../appdata/traefik-edge/logs:/var/log/traefik
     networks:
       - proxy-dev
       - proxy-prod

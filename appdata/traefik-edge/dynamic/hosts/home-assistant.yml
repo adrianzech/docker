@@ -1,0 +1,19 @@
+http:
+  routers:
+    home-assistant:
+      rule: Host(`home.zech.co`)
+      entryPoints:
+        - websecure
+      service: home-assistant
+      middlewares:
+        - security-headers
+      tls:
+        certResolver: letsencrypt
+
+  services:
+    home-assistant:
+      loadBalancer:
+        passHostHeader: true
+        serversTransport: self-signed-backend
+        servers:
+          - url: https://home.local.zech.co

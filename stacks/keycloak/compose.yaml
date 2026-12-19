@@ -31,6 +31,16 @@ services:
       retries: 5
     ports:
       - "8080:8080"
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-dev"
+      traefik.http.routers.keycloak.rule: "Host(`sso.zech.dev`)"
+      traefik.http.routers.keycloak.entrypoints: "websecure"
+      traefik.http.routers.keycloak.tls: "true"
+      traefik.http.routers.keycloak.tls.certresolver: "letsencrypt"
+      traefik.http.routers.keycloak.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.keycloak.loadbalancer.server.port: "8080"
     env_file:
       - .env
     environment:
@@ -43,12 +53,16 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
     networks:
+      - proxy-dev
       - internal
     depends_on:
       database:
         condition: service_healthy
 
 networks:
+  proxy-dev:
+    external: true
+
   internal:
     name: keycloak-internal
     driver: bridge
