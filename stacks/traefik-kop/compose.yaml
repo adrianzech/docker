@@ -1,0 +1,51 @@
+services:
+  socket-proxy:
+    container_name: traefik-kop-socket-proxy
+    image: ghcr.io/tecnativa/docker-socket-proxy:3.4@sha256:0467aabfeed03217eda01a041ac7b207d764370658c6f3e1d48a08cbe2d8204d
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2375/_ping"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      CONTAINERS: 1
+      EVENTS: 1
+      PING: 1
+      VERSION: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket-proxy
+
+  agent:
+    container_name: traefik-kop-agent
+    image: ghcr.io/jittering/traefik-kop:0.22.0
+    restart: unless-stopped
+    environment:
+      KOP_HOSTNAME: ${KOP_HOSTNAME}
+      REDIS_ADDR: traefik-edge-valkey:6379
+      REDIS_PASS: ${TRAEFIK_REDIS_PASSWORD:?Set TRAEFIK_REDIS_PASSWORD}
+      REDIS_TTL: 180
+      DOCKER_ADDR: tcp://socket-proxy:2375
+      SKIP_REPLACE: 1
+      DOCKER_CONFIG: |
+        docker:
+          exposedByDefault: false
+          network: proxy-dev
+          constraints: "Label(`kop.pilot`, `true`)"
+    networks:
+      - traefik-discovery
+      - socket-proxy
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
+
+networks:
+  traefik-discovery:
+    external: true
+
+  socket-proxy:
+    internal: true
