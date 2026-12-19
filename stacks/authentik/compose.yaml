@@ -31,8 +31,9 @@ services:
       timeout: 5s
       retries: 5
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.authentik.rule: "Host(`sso.zech.co`)"
       traefik.http.routers.authentik.entrypoints: "websecure"
       traefik.http.routers.authentik.tls: "true"
@@ -55,6 +56,7 @@ services:
       - ../../appdata/authentik/templates:/templates
     networks:
       - proxy
+      - proxy-prod
       - internal
     depends_on:
       database:
@@ -114,6 +116,9 @@ services:
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
 
   database-backup:

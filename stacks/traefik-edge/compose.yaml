@@ -54,8 +54,10 @@ services:
     volumes:
       - ../../appdata/traefik-edge/acme:/etc/traefik/acme
       - ../../appdata/traefik/dynamic/middlewares.yml:/etc/traefik/dynamic/middlewares.yml:ro
+      - ../../appdata/traefik/dynamic/tls.yml:/etc/traefik/dynamic/tls.yml:ro
     networks:
       - proxy-dev
+      - proxy-prod
       - traefik-discovery
     depends_on:
       valkey:
@@ -63,6 +65,9 @@ services:
 
 networks:
   proxy-dev:
+    external: true
+
+  proxy-prod:
     external: true
 
   traefik-discovery:

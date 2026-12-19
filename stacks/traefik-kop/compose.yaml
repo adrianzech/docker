@@ -34,8 +34,8 @@ services:
       DOCKER_CONFIG: |
         docker:
           exposedByDefault: false
-          network: proxy-dev
-          constraints: "Label(`kop.pilot`, `true`)"
+          network: ${KOP_PROXY_NETWORK:-proxy-dev}
+          constraints: "Label(`kop.enable`, `true`) || Label(`kop.pilot`, `true`)"
     networks:
       - traefik-discovery
       - socket-proxy

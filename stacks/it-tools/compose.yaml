@@ -4,8 +4,9 @@ services:
     image: sharevb/it-tools:2026.11.22
     restart: unless-stopped
     labels:
+      kop.enable: "true"
       traefik.enable: "true"
-      traefik.docker.network: "proxy"
+      traefik.docker.network: "proxy-prod"
       traefik.http.routers.it-tools.rule: "Host(`tools.zech.co`)"
       traefik.http.routers.it-tools.entrypoints: "websecure"
       traefik.http.routers.it-tools.tls: "true"
@@ -13,7 +14,11 @@ services:
       traefik.http.services.it-tools.loadbalancer.server.port: "8080"
     networks:
       - proxy
+      - proxy-prod
 
 networks:
   proxy:
+    external: true
+
+  proxy-prod:
     external: true
