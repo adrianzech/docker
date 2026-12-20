@@ -2,10 +2,6 @@
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DATABASE_PASSWORD` | Strong database password | `openssl rand -base64 32` |
+| `DATABASE_PASSWORD` | PostgreSQL password in Cicada `komodo/<server>/postgresql` | `openssl rand -base64 32` |
 
-## Update `.env`
-
-```bash
-sed -i "s|^DATABASE_PASSWORD=.*|DATABASE_PASSWORD=$(openssl rand -base64 32)|" .env
-```
+For existing deployments, migrate the current password using the local `cicada-migration` tool.

@@ -1,3 +1,11 @@
+x-cicada:
+  uid: 1000
+  legacy_public:
+    DATABASE_NAME: database.POSTGRES_DB
+    DATABASE_USER: database.POSTGRES_USER
+    KEYCLOAK_ADMIN: server.KEYCLOAK_ADMIN
+    KC_HOSTNAME: server.KC_HOSTNAME
+
 services:
   database:
     container_name: keycloak-database
@@ -10,11 +18,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD_FILE: /run/secrets/keycloak/DATABASE_PASSWORD
     volumes:
       - ../../appdata/keycloak/postgres:/var/lib/postgresql
+      - /run/cicada/keycloak:/run/secrets/keycloak:ro
     networks:
       - internal
 
@@ -22,7 +31,8 @@ services:
     container_name: keycloak-server
     image: quay.io/keycloak/keycloak:26.8.3
     restart: unless-stopped
-    command: start --server-async-bootstrap=false
+    command: ["start", "--server-async-bootstrap=false"]
+    entrypoint: ["/bin/bash", "/usr/local/bin/cicada-env.sh", "KC_DB_PASSWORD", "KEYCLOAK_ADMIN_PASSWORD", "--", "/opt/keycloak/bin/kc.sh"]
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q 'HTTP/1.0 200' <&3"]
       start_period: 60s
@@ -41,17 +51,21 @@ services:
       traefik.http.routers.keycloak.tls.certresolver: "letsencrypt"
       traefik.http.routers.keycloak.middlewares: "security-headers@file,compression@file"
       traefik.http.services.keycloak.loadbalancer.server.port: "8080"
-    env_file:
-      - .env
     environment:
       KC_DB: postgres
       KC_DB_URL_HOST: database
-      KC_DB_URL_DATABASE: ${DATABASE_NAME}
-      KC_DB_USERNAME: ${DATABASE_USER}
-      KC_DB_PASSWORD: ${DATABASE_PASSWORD}
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD_FILE: /run/secrets/keycloak/DATABASE_PASSWORD
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD_FILE: /run/secrets/keycloak/KEYCLOAK_ADMIN_PASSWORD
+      KC_HOSTNAME: https://sso.zech.dev
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - /run/cicada/keycloak:/run/secrets/keycloak:ro
     networks:
       - proxy
       - internal

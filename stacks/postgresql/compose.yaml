@@ -1,3 +1,6 @@
+x-cicada:
+  uid: 0
+
 services:
   database:
     container_name: postgresql
@@ -12,6 +15,7 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgresql/DATABASE_PASSWORD
     volumes:
       - ../../appdata/postgresql/postgres:/var/lib/postgresql
+      - /run/cicada/postgresql:/run/secrets/postgresql:ro
