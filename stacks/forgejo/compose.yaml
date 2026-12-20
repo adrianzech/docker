@@ -24,9 +24,6 @@ services:
     container_name: forgejo-server
     image: data.forgejo.org/forgejo/forgejo:17.0.4
     restart: unless-stopped
-    ports:
-      - "3000:3000"
-      - "2222:22"
     labels:
       kop.enable: "true"
       traefik.enable: "true"
