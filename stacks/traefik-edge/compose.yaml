@@ -64,6 +64,7 @@ services:
     networks:
       - proxy-dev
       - proxy-prod
+      - proxy-mgmt
       - traefik-discovery
     depends_on:
       valkey:
@@ -74,6 +75,9 @@ networks:
     external: true
 
   proxy-prod:
+    external: true
+
+  proxy-mgmt:
     external: true
 
   traefik-discovery:
