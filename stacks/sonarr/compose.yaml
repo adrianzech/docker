@@ -1,7 +1,7 @@
 services:
   sonarr:
     container_name: sonarr
-    image: lscr.io/linuxserver/sonarr:develop@sha256:8502fad5ca9eeccc2d86b425fd74fb9f9845b5a260b53c4320821a813f59aae2
+    image: lscr.io/linuxserver/sonarr:develop@sha256:32c580d56da3fd982399f559d265301c72829fabddddf43e9403ae13a72772c1
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8989/ping"]
