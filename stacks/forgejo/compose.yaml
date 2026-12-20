@@ -27,6 +27,20 @@ services:
     ports:
       - "3000:3000"
       - "2222:22"
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.forgejo.rule: "Host(`git.zech.co`)"
+      traefik.http.routers.forgejo.entrypoints: "websecure"
+      traefik.http.routers.forgejo.tls: "true"
+      traefik.http.routers.forgejo.middlewares: "security-headers@file,compression@file"
+      traefik.http.routers.forgejo.service: "forgejo"
+      traefik.http.services.forgejo.loadbalancer.server.port: "3000"
+      traefik.tcp.routers.forgejo-ssh.rule: "HostSNI(`*`)"
+      traefik.tcp.routers.forgejo-ssh.entrypoints: "forgejossh"
+      traefik.tcp.routers.forgejo-ssh.service: "forgejo-ssh"
+      traefik.tcp.services.forgejo-ssh.loadbalancer.server.port: "22"
     env_file:
       - .env
     environment:
@@ -41,6 +55,7 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - ../../appdata/forgejo/server/data:/data
     networks:
+      - proxy
       - internal
     depends_on:
       - database
@@ -68,6 +83,10 @@ services:
       - internal
 
 networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
   internal:
     name: forgejo-internal
     driver: bridge
