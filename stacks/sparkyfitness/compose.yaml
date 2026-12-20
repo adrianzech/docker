@@ -25,7 +25,7 @@ services:
     image: codewithcj/sparkyfitness_server:v1.13.2
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3010/health', response => process.exit(response.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      test: ["CMD", "/usr/bin/curl", "-f", "http://127.0.0.1:3010/api/health/ready"]
       start_period: 60s
       interval: 30s
       timeout: 5s
