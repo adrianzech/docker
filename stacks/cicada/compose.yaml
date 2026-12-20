@@ -42,8 +42,6 @@ services:
     environment:
       CICADA_DATABASE_URI: postgres://database:5432/cicada
       CICADA_DATABASE_USERNAME: cicada
-      CICADA_LOCAL_AUTH: "true"
-      CICADA_DISABLE_USER_REGISTRATION: "true"
       CICADA_TRUSTED_PROXIES: 10.250.4.0/24
     volumes:
       - ../../appdata/cicada/keys:/config/keys
