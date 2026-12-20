@@ -1,0 +1,10 @@
+services:
+  periphery:
+    container_name: cicada-periphery
+    image: ghcr.io/moghtech/cicada-periphery:1.0.0
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ../../appdata/cicada-periphery/keys:/config/keys
+      - /run/cicada:/run/cicada
