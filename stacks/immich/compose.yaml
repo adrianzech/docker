@@ -1,3 +1,9 @@
+x-cicada:
+  uid: 0
+  legacy_public:
+    DATABASE_NAME: [database.POSTGRES_DB, server.DB_DATABASE_NAME]
+    DATABASE_USER: [database.POSTGRES_USER, server.DB_USERNAME]
+
 services:
   database:
     container_name: immich-database
@@ -11,12 +17,13 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: immich
+      POSTGRES_USER: immich
+      POSTGRES_PASSWORD_FILE: /run/secrets/immich/DATABASE_PASSWORD
       POSTGRES_INITDB_ARGS: '--data-checksums'
     volumes:
       - ../../appdata/immich/database:/var/lib/postgresql
+      - /run/cicada/immich:/run/secrets/immich:ro
     networks:
       - internal
       - database-backup
@@ -52,15 +59,16 @@ services:
     environment:
       TZ: Europe/Vienna
       DB_HOSTNAME: database
-      DB_DATABASE_NAME: ${DATABASE_NAME}
-      DB_USERNAME: ${DATABASE_USER}
-      DB_PASSWORD: ${DATABASE_PASSWORD}
+      DB_DATABASE_NAME: immich
+      DB_USERNAME: immich
+      DB_PASSWORD_FILE: /run/secrets/immich/DATABASE_PASSWORD
       REDIS_HOSTNAME: valkey
       IMMICH_MACHINE_LEARNING_URL: http://machine-learning:3003
     volumes:
       - /mnt/immich:/data
       - ../../appdata/immich/cache:/cache
       - /etc/localtime:/etc/localtime:ro
+      - /run/cicada/immich:/run/secrets/immich:ro
     networks:
       - proxy
       - internal

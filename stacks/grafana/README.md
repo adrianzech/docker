@@ -7,6 +7,8 @@
 | `GF_AUTH_GENERIC_OAUTH_CLIENT_ID` | Authentik client ID | Authentik |
 | `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET` | Authentik client secret | Authentik |
 
+Store these values in Cicada `komodo/apps-prod/grafana`.
+
 ## Authentik OAuth
 
 | Authentik setting | Value |

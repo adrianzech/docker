@@ -1,3 +1,9 @@
+x-cicada:
+  uid: 0
+  legacy_public:
+    DATABASE_NAME: database.POSTGRES_DB
+    DATABASE_USER: database.POSTGRES_USER
+
 services:
   database:
     container_name: freshrss-database
@@ -10,11 +16,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: freshrss
+      POSTGRES_USER: freshrss
+      POSTGRES_PASSWORD_FILE: /run/secrets/freshrss/DATABASE_PASSWORD
     volumes:
       - ../../appdata/freshrss/database:/var/lib/postgresql
+      - /run/cicada/freshrss:/run/secrets/freshrss:ro
     networks:
       - internal
       - database-backup
@@ -38,8 +45,10 @@ services:
       traefik.http.routers.freshrss.tls: "true"
       traefik.http.routers.freshrss.middlewares: "security-headers@file,compression@file"
       traefik.http.services.freshrss.loadbalancer.server.port: "80"
-    env_file:
-      - .env
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/Vienna
     volumes:
       - ../../appdata/freshrss/config:/config
     networks:

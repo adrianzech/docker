@@ -1,3 +1,9 @@
+x-cicada:
+  uid: 1000
+  legacy_public:
+    DATABASE_NAME: [database.POSTGRES_DB, webserver.PAPERLESS_DBNAME]
+    DATABASE_USER: [database.POSTGRES_USER, webserver.PAPERLESS_DBUSER]
+
 services:
   database:
     container_name: paperless-database
@@ -10,11 +16,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+      POSTGRES_PASSWORD_FILE: /run/secrets/paperless/DATABASE_PASSWORD
     volumes:
       - ../../appdata/paperless/postgres:/var/lib/postgresql
+      - /run/cicada/paperless:/run/secrets/paperless:ro
     networks:
       - internal
       - database-backup
@@ -47,19 +54,37 @@ services:
       traefik.http.routers.paperless.tls: "true"
       traefik.http.routers.paperless.middlewares: "security-headers@file,compression@file"
       traefik.http.services.paperless.loadbalancer.server.port: "8000"
-    env_file:
-      - .env
     environment:
       PAPERLESS_DBHOST: database
-      PAPERLESS_DBNAME: ${DATABASE_NAME}
-      PAPERLESS_DBUSER: ${DATABASE_USER}
-      PAPERLESS_DBPASS: ${DATABASE_PASSWORD}
+      PAPERLESS_DBNAME: paperless
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_DBPASS_FILE: /run/secrets/paperless/DATABASE_PASSWORD
       PAPERLESS_REDIS: redis://valkey:6379
+      PAPERLESS_URL: https://paperless.zech.co
+      PAPERLESS_ALLOWED_HOSTS: https://paperless.zech.co,paperless-webserver
+      USERMAP_UID: "1000"
+      USERMAP_GID: "1000"
+      PAPERLESS_ENABLE_HTTP_REMOTE_USER: "TRUE"
+      PAPERLESS_HTTP_REMOTE_USER_HEADER_NAME: HTTP_X_AUTHENTIK_USERNAME
+      PAPERLESS_OCR_LANGUAGE: deu
+      PAPERLESS_SECRET_KEY_FILE: /run/secrets/paperless/PAPERLESS_SECRET_KEY
+      PAPERLESS_TIME_ZONE: Europe/Vienna
+      PAPERLESS_CONSUMER_POLLING: "60"
+      PAPERLESS_EMAIL_TASK_CRON: "*/5 * * * *"
+      PAPERLESS_OCR_USER_ARGS: '{"invalidate_digital_signatures": true}'
+      PAPERLESS_TIKA_ENABLED: "1"
+      PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
+      PAPERLESS_TIKA_ENDPOINT: http://tika:9998
+      PAPERLESS_ACCOUNT_ALLOW_SIGNUPS: "false"
+      PAPERLESS_DISABLE_REGULAR_LOGIN: "true"
+      PAPERLESS_APPS: allauth.socialaccount.providers.openid_connect
+      PAPERLESS_SOCIALACCOUNT_PROVIDERS_FILE: /run/secrets/paperless/PAPERLESS_SOCIALACCOUNT_PROVIDERS
     volumes:
       - ../../appdata/paperless/data:/usr/src/paperless/data
       - ../../appdata/paperless/media:/usr/src/paperless/media
       - /mnt/scan/Export:/usr/src/paperless/export
       - /mnt/scan/Consume:/usr/src/paperless/consume
+      - /run/cicada/paperless:/run/secrets/paperless:ro
     networks:
       - proxy
       - internal
