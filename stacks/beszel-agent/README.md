@@ -4,5 +4,7 @@
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `KEY` | Public key for the system | Beszel |
-| `TOKEN` | Token for the system | Beszel |
+| `BESZEL_AGENT_KEY` | Hub public key in `komodo/shared/beszel` | Beszel |
+| `BESZEL_AGENT_TOKEN` | Registration token in `komodo/shared/beszel` | Beszel |
+
+The host's Cicada Periphery agent must provide both files under `/run/cicada/beszel` before deployment.
