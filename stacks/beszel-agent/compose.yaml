@@ -29,10 +29,10 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
-    env_file:
-      - .env
     environment:
       DOCKER_HOST: tcp://127.0.0.1:2375
+      HUB_URL: https://beszel.zech.co
+      LISTEN: "45876"
       KEY_FILE: /run/secrets/beszel/BESZEL_AGENT_KEY
       TOKEN_FILE: /run/secrets/beszel/BESZEL_AGENT_TOKEN
     volumes:
