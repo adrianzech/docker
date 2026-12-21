@@ -43,7 +43,7 @@ services:
 
   webserver:
     container_name: paperless-webserver
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
     restart: unless-stopped
     labels:
       kop.enable: "true"
