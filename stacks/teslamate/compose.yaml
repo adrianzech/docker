@@ -1,3 +1,12 @@
+x-cicada:
+  mounts:
+    teslamate: 10000
+    teslamate-database: 0
+    teslamate-grafana: 472
+  legacy_public:
+    DATABASE_NAME: [database.POSTGRES_DB, teslamate.DATABASE_NAME, grafana.DATABASE_NAME]
+    DATABASE_USER: [database.POSTGRES_USER, teslamate.DATABASE_USER, grafana.DATABASE_USER]
+
 services:
   database:
     container_name: teslamate-database
@@ -10,11 +19,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: teslamate
+      POSTGRES_USER: teslamate
+      POSTGRES_PASSWORD_FILE: /run/secrets/teslamate-database/DATABASE_PASSWORD
     volumes:
       - ../../appdata/teslamate/database:/var/lib/postgresql
+      - /run/cicada/teslamate-database:/run/secrets/teslamate-database:ro
     networks:
       - internal
       - database-backup
@@ -23,6 +33,8 @@ services:
     container_name: teslamate-app
     image: teslamate/teslamate:4.5.0
     restart: unless-stopped
+    command: ["bin/teslamate", "start"]
+    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASS", "ENCRYPTION_KEY", "--", "tini", "--", "/bin/dash", "/entrypoint.sh"]
     labels:
       kop.enable: "true"
       traefik.enable: "true"
@@ -32,16 +44,20 @@ services:
       traefik.http.routers.teslamate.tls: "true"
       traefik.http.routers.teslamate.middlewares: "authentik@file,security-headers@file,compression@file"
       traefik.http.services.teslamate.loadbalancer.server.port: "4000"
-    env_file:
-      - .env
     environment:
       DATABASE_HOST: database
-      DATABASE_NAME: ${DATABASE_NAME}
-      DATABASE_USER: ${DATABASE_USER}
-      DATABASE_PASS: ${DATABASE_PASSWORD}
+      DATABASE_NAME: teslamate
+      DATABASE_USER: teslamate
+      DATABASE_PASS_FILE: /run/secrets/teslamate/DATABASE_PASSWORD
+      ENCRYPTION_KEY_FILE: /run/secrets/teslamate/ENCRYPTION_KEY
       MQTT_HOST: mosquitto
+      MQTT_HOME_ASSISTANT_DISCOVERY: "true"
+      MQTT_HOME_ASSISTANT_DISCOVERY_URL: https://teslamate.zech.co/
+      MQTT_HOME_ASSISTANT_DISCOVERY_PREFIX: homeassistant
     volumes:
       - ../../appdata/teslamate/import:/opt/app/import
+      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - /run/cicada/teslamate:/run/secrets/teslamate:ro
     networks:
       - proxy
       - internal
@@ -55,6 +71,7 @@ services:
     container_name: teslamate-grafana
     image: teslamate/grafana:4.5.0
     restart: unless-stopped
+    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASS", "--", "/run.sh"]
     labels:
       kop.enable: "true"
       traefik.enable: "true"
@@ -64,15 +81,32 @@ services:
       traefik.http.routers.teslamate-grafana.tls: "true"
       traefik.http.routers.teslamate-grafana.middlewares: "security-headers@file,compression@file"
       traefik.http.services.teslamate-grafana.loadbalancer.server.port: "3000"
-    env_file:
-      - .env
     environment:
       DATABASE_HOST: database
-      DATABASE_NAME: ${DATABASE_NAME}
-      DATABASE_USER: ${DATABASE_USER}
-      DATABASE_PASS: ${DATABASE_PASSWORD}
+      DATABASE_NAME: teslamate
+      DATABASE_USER: teslamate
+      DATABASE_PASS_FILE: /run/secrets/teslamate-grafana/DATABASE_PASSWORD
+      GF_SERVER_ROOT_URL: https://teslamate-grafana.zech.co
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: Authentik
+      GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "true"
+      GF_AUTH_GENERIC_OAUTH_AUTO_LOGIN: "true"
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID__FILE: /run/secrets/teslamate-grafana/GF_AUTH_GENERIC_OAUTH_CLIENT_ID
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET__FILE: /run/secrets/teslamate-grafana/GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: https://sso.zech.co/application/o/authorize/
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: https://sso.zech.co/application/o/token/
+      GF_AUTH_GENERIC_OAUTH_API_URL: https://sso.zech.co/application/o/userinfo/
+      GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: preferred_username
+      GF_AUTH_GENERIC_OAUTH_NAME_ATTRIBUTE_PATH: name
+      GF_AUTH_GENERIC_OAUTH_EMAIL_ATTRIBUTE_PATH: email
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(groups[*], 'Admins') && 'Admin' || contains(groups[*], 'Grafana Editors') && 'Editor' || 'Viewer'"
     volumes:
       - ../../appdata/teslamate/grafana:/var/lib/grafana
+      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - /run/cicada/teslamate-grafana:/run/secrets/teslamate-grafana:ro
     networks:
       - proxy
       - internal

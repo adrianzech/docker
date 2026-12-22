@@ -1,3 +1,11 @@
+x-cicada:
+  mounts:
+    tracearr: 1001
+    tracearr-database: 1000
+  legacy_public:
+    DATABASE_NAME: [database.POSTGRES_DB, tracearr.DATABASE_NAME]
+    DATABASE_USER: [database.POSTGRES_USER, tracearr.DATABASE_USER]
+
 services:
   database:
     container_name: tracearr-database
@@ -11,11 +19,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: tracearr
+      POSTGRES_USER: tracearr
+      POSTGRES_PASSWORD_FILE: /run/secrets/tracearr-database/DATABASE_PASSWORD
     volumes:
       - ../../appdata/tracearr/database:/home/postgres/pgdata/data
+      - /run/cicada/tracearr-database:/run/secrets/tracearr-database:ro
     networks:
       - internal
       - database-backup
@@ -39,6 +48,8 @@ services:
     container_name: tracearr-app
     image: ghcr.io/connorgallopo/tracearr:3.3.3
     restart: unless-stopped
+    command: ["node", "apps/server/dist/index.js"]
+    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASSWORD", "JWT_SECRET", "COOKIE_SECRET", "BETTER_AUTH_SECRET", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "--expand", "DATABASE_URL", "--", "/entrypoint.sh"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       start_period: 60s
@@ -54,13 +65,26 @@ services:
       traefik.http.routers.tracearr.tls: "true"
       traefik.http.routers.tracearr.middlewares: "security-headers@file,compression@file"
       traefik.http.services.tracearr.loadbalancer.server.port: "3000"
-    env_file:
-      - .env
     environment:
-      DATABASE_URL: postgres://${DATABASE_USER}:${DATABASE_PASSWORD}@database:5432/${DATABASE_NAME}
+      DATABASE_NAME: tracearr
+      DATABASE_USER: tracearr
+      DATABASE_PASSWORD_FILE: /run/secrets/tracearr/DATABASE_PASSWORD
+      DATABASE_URL_TEMPLATE: "postgres://tracearr:{{DATABASE_PASSWORD}}@database:5432/tracearr"
       REDIS_URL: redis://valkey:6379
+      TZ: Europe/Vienna
+      JWT_SECRET_FILE: /run/secrets/tracearr/JWT_SECRET
+      COOKIE_SECRET_FILE: /run/secrets/tracearr/COOKIE_SECRET
+      BETTER_AUTH_SECRET_FILE: /run/secrets/tracearr/BETTER_AUTH_SECRET
+      CORS_ORIGIN: https://tracearr.zech.co
+      TRUST_PROXY: "true"
+      OIDC_ISSUER_URL: https://sso.zech.co/application/o/tracearr/
+      OIDC_CLIENT_ID_FILE: /run/secrets/tracearr/OIDC_CLIENT_ID
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/tracearr/OIDC_CLIENT_SECRET
+      OIDC_PROVIDER_NAME: Authentik
     volumes:
       - ../../appdata/tracearr/backups:/data/backup
+      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - /run/cicada/tracearr:/run/secrets/tracearr:ro
     networks:
       - proxy
       - internal

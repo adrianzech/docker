@@ -11,16 +11,7 @@
 | `OIDC_CLIENT_ID` | Authentik client ID | Authentik |
 | `OIDC_CLIENT_SECRET` | Authentik client secret | Authentik |
 
-## Update `.env`
-
-To update the local `.env` with the generated values:
-
-```bash
-sed -i "s|^DATABASE_PASSWORD=.*|DATABASE_PASSWORD=$(openssl rand -base64 32)|" .env
-sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" .env
-sed -i "s|^COOKIE_SECRET=.*|COOKIE_SECRET=$(openssl rand -hex 32)|" .env
-sed -i "s|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=$(openssl rand -hex 32)|" .env
-```
+Store the required values in Cicada `komodo/apps-prod/tracearr`.
 
 ## Authentik OIDC
 

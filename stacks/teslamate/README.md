@@ -9,14 +9,7 @@
 | `GF_AUTH_GENERIC_OAUTH_CLIENT_ID` | Authentik client ID for TeslaMate Grafana | Authentik |
 | `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET` | Authentik client secret for TeslaMate Grafana | Authentik |
 
-## Update `.env`
-
-To update the local `.env` with the generated values:
-
-```bash
-sed -i "s|^DATABASE_PASSWORD=.*|DATABASE_PASSWORD=$(openssl rand -base64 32)|" .env
-sed -i "s|^ENCRYPTION_KEY=.*|ENCRYPTION_KEY=$(openssl rand -hex 32)|" .env
-```
+Store the required values in Cicada `komodo/apps-prod/teslamate`.
 
 ## Grafana Authentik OAuth
 
