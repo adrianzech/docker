@@ -7,14 +7,7 @@
 | `ROOT_ACCESS_KEY` | Unique VersityGW root access key | `openssl rand -hex 16` |
 | `ROOT_SECRET_KEY` | Strong, unique VersityGW root secret | `openssl rand -hex 32` |
 
-## Update `.env`
-
-To update the local `.env` with the generated values:
-
-```bash
-sed -i "s|^ROOT_ACCESS_KEY=.*|ROOT_ACCESS_KEY=$(openssl rand -hex 16)|" .env
-sed -i "s|^ROOT_SECRET_KEY=.*|ROOT_SECRET_KEY=$(openssl rand -hex 32)|" .env
-```
+Store the required values in Cicada `komodo/apps-prod/versitygw`.
 
 ## Create an S3 user
 

@@ -16,11 +16,7 @@
 | `PAPERLESS_API_TOKEN` | Paperless API token with document read access | Paperless |
 | `KARAKEEP_API_KEY` | Karakeep API key for the private smart list | Karakeep |
 
-## Update `.env`
-
-```bash
-sed -i "s|^DYNACAT_AUTH_SECRET=.*|DYNACAT_AUTH_SECRET=$(openssl rand 64 | openssl base64 -A)|" .env
-```
+Store the required values in Cicada `komodo/apps-prod/dynacat`.
 
 ## Authentik OIDC
 

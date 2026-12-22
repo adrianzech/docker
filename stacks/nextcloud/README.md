@@ -11,15 +11,7 @@
 | `SMTP_PASSWORD` | SMTP password or app password | SMTP provider |
 | `EUROOFFICE_JWT_SECRET` | Persistent Euro Office JWT secret | `openssl rand -hex 32` |
 
-## Update `.env`
-
-To update the local `.env` with the generated values:
-
-```bash
-sed -i "s|^DATABASE_PASSWORD=.*|DATABASE_PASSWORD=$(openssl rand -base64 32)|" .env
-sed -i "s|^NEXTCLOUD_ADMIN_PASSWORD=.*|NEXTCLOUD_ADMIN_PASSWORD=$(openssl rand -base64 32)|" .env
-sed -i "s|^EUROOFFICE_JWT_SECRET=.*|EUROOFFICE_JWT_SECRET=$(openssl rand -hex 32)|" .env
-```
+Store the required values in Cicada `komodo/apps-prod/nextcloud`.
 
 ## Single Sign On (SSO)
 

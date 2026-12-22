@@ -1,8 +1,13 @@
+x-cicada:
+  uid: 0
+
 services:
   free-games-claimer:
     container_name: free-games-claimer
     image: ghcr.io/p-adamiec/free-games-claimer-remaster:v1.18
     restart: unless-stopped
+    command: ["python3", "main.py"]
+    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "EG_EMAIL", "EG_PASSWORD", "EG_OTP_KEY", "UBI_EMAIL", "UBI_PASSWORD", "UBI_OTP_KEY", "STEAM_USERNAME", "STEAM_PASSWORD", "GOG_EMAIL", "GOG_PASSWORD", "GOG_OTP_KEY", "PG_EMAIL", "PG_PASSWORD", "PG_OTP_KEY", "NOTIFY", "--", "docker-entrypoint.sh"]
     healthcheck:
       test: ["CMD-SHELL", "pgrep python3 && curl --fail http://127.0.0.1:7080 || exit 1"]
       start_period: 20s
@@ -18,10 +23,43 @@ services:
       traefik.http.routers.free-games-claimer.tls: "true"
       traefik.http.routers.free-games-claimer.middlewares: "authentik@file,security-headers@file,compression@file"
       traefik.http.services.free-games-claimer.loadbalancer.server.port: "7080"
-    env_file:
-      - .env
+    environment:
+      VNC_URL: https://fgc.zech.co
+      SCHEDULER_HOURS: '0'
+      SCHEDULER_TIMEZONE: Europe/Vienna
+      SCHEDULER_FIXED_TIMES: '19:00'
+      RUN_ON_STARTUP: 'true'
+      DEBUG: 'false'
+      STORES: steam,epic,fab,prime,gog,ubisoft
+      EG_MOBILE: 'true'
+      EG_MOBILE_PLATFORMS: android,ios
+      FAB_ACCEPT_EULA: 'true'
+      NOTIFY_ERRORS: 'true'
+      NOTIFY_CLAIM_FAILS: 'false'
+      NOTIFY_ALREADY_CLAIMED: 'false'
+      NOTIFY_MISSING_BASE: 'false'
+      NOTIFY_DOWNLOAD_ONLY: 'false'
+      NOTIFY_UPDATES: 'false'
+      NOTIFY_LOGIN_REQUEST: 'true'
+      EG_EMAIL_FILE: /run/secrets/free-games-claimer/EG_EMAIL
+      EG_PASSWORD_FILE: /run/secrets/free-games-claimer/EG_PASSWORD
+      EG_OTP_KEY_FILE: /run/secrets/free-games-claimer/EG_OTP_KEY
+      UBI_EMAIL_FILE: /run/secrets/free-games-claimer/UBI_EMAIL
+      UBI_PASSWORD_FILE: /run/secrets/free-games-claimer/UBI_PASSWORD
+      UBI_OTP_KEY_FILE: /run/secrets/free-games-claimer/UBI_OTP_KEY
+      STEAM_USERNAME_FILE: /run/secrets/free-games-claimer/STEAM_USERNAME
+      STEAM_PASSWORD_FILE: /run/secrets/free-games-claimer/STEAM_PASSWORD
+      GOG_EMAIL_FILE: /run/secrets/free-games-claimer/GOG_EMAIL
+      GOG_PASSWORD_FILE: /run/secrets/free-games-claimer/GOG_PASSWORD
+      GOG_OTP_KEY_FILE: /run/secrets/free-games-claimer/GOG_OTP_KEY
+      PG_EMAIL_FILE: /run/secrets/free-games-claimer/PG_EMAIL
+      PG_PASSWORD_FILE: /run/secrets/free-games-claimer/PG_PASSWORD
+      PG_OTP_KEY_FILE: /run/secrets/free-games-claimer/PG_OTP_KEY
+      NOTIFY_FILE: /run/secrets/free-games-claimer/NOTIFY
     volumes:
       - ../../appdata/free-games-claimer-remaster/data:/fgc/data
+      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - /run/cicada/free-games-claimer:/run/secrets/free-games-claimer:ro
     networks:
       - proxy
 

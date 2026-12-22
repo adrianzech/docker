@@ -15,14 +15,7 @@
 | `OAUTH_CLIENT_ID` | Authentik client ID | Authentik |
 | `OAUTH_CLIENT_SECRET` | Authentik client secret | Authentik |
 
-## Update `.env`
-
-To update the local `.env` with the generated values:
-
-```bash
-sed -i "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=$(openssl rand -base64 36)|" .env
-sed -i "s|^MEILI_MASTER_KEY=.*|MEILI_MASTER_KEY=$(openssl rand -base64 36 | tr -dc 'A-Za-z0-9')|" .env
-```
+Store the required values in Cicada `komodo/apps-prod/karakeep`.
 
 ## Authentik OIDC
 

@@ -10,3 +10,5 @@
 | `PG_EMAIL`, `PG_PASSWORD`, `PG_OTPKEY` | Optional Amazon Prime Gaming credentials and TOTP key | Amazon |
 | `NOTIFY` | Pushover Apprise URL: `pover://{user_key}@{api_token}` | Pushover |
 | `STORES` | `steam,epic,fab,prime,gog,ubisoft` | — |
+
+Store the required values in Cicada `komodo/apps-prod/free-games-claimer`.
