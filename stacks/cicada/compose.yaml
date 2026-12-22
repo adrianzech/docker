@@ -40,6 +40,7 @@ services:
     env_file:
       - .env
     environment:
+      CICADA_EXTRA_HOSTS: http://cicada-core:9220
       CICADA_DATABASE_URI: postgres://database:5432/cicada
       CICADA_DATABASE_USERNAME: cicada
       CICADA_TRUSTED_PROXIES: 10.250.4.0/24
@@ -48,6 +49,7 @@ services:
     networks:
       - proxy
       - internal
+      - cicada
     depends_on:
       database:
         condition: service_healthy
@@ -60,3 +62,6 @@ networks:
   internal:
     name: cicada-internal
     driver: bridge
+
+  cicada:
+    external: true

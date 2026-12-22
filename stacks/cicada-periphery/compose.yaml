@@ -5,6 +5,14 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      CICADA_ADDRESS: http://cicada-core:9220
     volumes:
       - ../../appdata/cicada-periphery/keys:/config/keys
       - /run/cicada:/run/cicada
+    networks:
+      - cicada
+
+networks:
+  cicada:
+    external: true
