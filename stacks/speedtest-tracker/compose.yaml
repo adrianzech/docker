@@ -1,3 +1,9 @@
+x-cicada:
+  uid: 0
+  legacy_public:
+    DATABASE_NAME: [database.POSTGRES_DB, speedtest-tracker.DB_DATABASE]
+    DATABASE_USER: [database.POSTGRES_USER, speedtest-tracker.DB_USERNAME]
+
 services:
   database:
     container_name: speedtest-tracker-database
@@ -10,11 +16,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: speedtest_tracker
+      POSTGRES_USER: speedtest_tracker
+      POSTGRES_PASSWORD_FILE: /run/secrets/speedtest-tracker/DATABASE_PASSWORD
     volumes:
       - ../../appdata/speedtest-tracker/database:/var/lib/postgresql
+      - /run/cicada/speedtest-tracker:/run/secrets/speedtest-tracker:ro
     networks:
       - internal
       - database-backup
@@ -38,17 +45,30 @@ services:
       traefik.http.routers.speedtest-tracker.tls: "true"
       traefik.http.routers.speedtest-tracker.middlewares: "security-headers@file,compression@file"
       traefik.http.services.speedtest-tracker.loadbalancer.server.port: "80"
-    env_file:
-      - .env
     environment:
       DB_CONNECTION: pgsql
       DB_HOST: database
       DB_PORT: 5432
-      DB_DATABASE: ${DATABASE_NAME}
-      DB_USERNAME: ${DATABASE_USER}
-      DB_PASSWORD: ${DATABASE_PASSWORD}
+      DB_DATABASE: speedtest_tracker
+      DB_USERNAME: speedtest_tracker
+      FILE__DB_PASSWORD: /run/secrets/speedtest-tracker/DATABASE_PASSWORD
+      PUID: "1000"
+      PGID: "1000"
+      APP_TIMEZONE: Europe/vienna
+      FILE__APP_KEY: /run/secrets/speedtest-tracker/APP_KEY
+      APP_URL: https://speedtest.zech.co
+      ASSET_URL: https://speedtest.zech.co
+      SPEEDTEST_SCHEDULE: "0 */6 * * *"
+      MAIL_MAILER: smtp
+      FILE__MAIL_HOST: /run/secrets/speedtest-tracker/MAIL_HOST
+      MAIL_PORT: "587"
+      FILE__MAIL_USERNAME: /run/secrets/speedtest-tracker/MAIL_USERNAME
+      FILE__MAIL_PASSWORD: /run/secrets/speedtest-tracker/MAIL_PASSWORD
+      MAIL_FROM_ADDRESS: speedtest@zech.co
+      MAIL_FROM_NAME: Speedtest Tracker
     volumes:
       - ../../appdata/speedtest-tracker/config:/config
+      - /run/cicada/speedtest-tracker:/run/secrets/speedtest-tracker:ro
     networks:
       - proxy
       - internal

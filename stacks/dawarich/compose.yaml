@@ -1,3 +1,9 @@
+x-cicada:
+  uid: 0
+  legacy_public:
+    DATABASE_NAME: [database.POSTGRES_DB, app.DATABASE_NAME]
+    DATABASE_USER: [database.POSTGRES_USER, app.DATABASE_USERNAME]
+
 services:
   database:
     container_name: dawarich-database
@@ -10,11 +16,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: dawarich
+      POSTGRES_USER: dawarich
+      POSTGRES_PASSWORD_FILE: /run/secrets/dawarich/DATABASE_PASSWORD
     volumes:
       - ../../appdata/dawarich/database:/var/lib/postgresql/data
+      - /run/cicada/dawarich:/run/secrets/dawarich:ro
     networks:
       - internal
       - database-backup
@@ -39,7 +46,7 @@ services:
     image: freikin/dawarich:1.26.1
     restart: unless-stopped
     command: ["bin/rails", "server", "-p", "3000", "-b", "::"]
-    entrypoint: web-entrypoint.sh
+    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASSWORD", "SECRET_KEY_BASE", "SMTP_SERVER", "SMTP_USERNAME", "SMTP_PASSWORD", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "--", "web-entrypoint.sh"]
     stop_grace_period: 60s
     healthcheck:
       test: ["CMD-SHELL", "wget --header='X-Forwarded-Proto: https' -qO - http://127.0.0.1:3000/api/v1/health | grep -q '\"status\"\\s*:\\s*\"ok\"'"]
@@ -56,19 +63,49 @@ services:
       traefik.http.routers.dawarich.tls: "true"
       traefik.http.routers.dawarich.middlewares: "security-headers@file,compression@file"
       traefik.http.services.dawarich.loadbalancer.server.port: "3000"
-    env_file:
-      - .env
     environment:
       SIDEKIQ_EMBEDDED: "true"
       WEB_CONCURRENCY: "0"
       REDIS_URL: redis://valkey:6379
       DATABASE_HOST: database
       DATABASE_PORT: 5432
-      DATABASE_USERNAME: ${DATABASE_USER}
+      DATABASE_USERNAME: dawarich
+      DATABASE_NAME: dawarich
+      DATABASE_USER: dawarich
+      DATABASE_PASSWORD_FILE: /run/secrets/dawarich/DATABASE_PASSWORD
+      RAILS_ENV: production
+      SECRET_KEY_BASE_FILE: /run/secrets/dawarich/SECRET_KEY_BASE
+      APPLICATION_HOSTS: dawarich.zech.co
+      APPLICATION_PROTOCOL: https
+      TIME_ZONE: Europe/Vienna
+      SELF_HOSTED: "true"
+      STORE_GEODATA: "true"
+      BACKGROUND_PROCESSING_CONCURRENCY: "3"
+      DOMAIN: dawarich.zech.co
+      SMTP_SERVER_FILE: /run/secrets/dawarich/SMTP_SERVER
+      SMTP_PORT: "587"
+      SMTP_DOMAIN: zech.co
+      SMTP_USERNAME_FILE: /run/secrets/dawarich/SMTP_USERNAME
+      SMTP_PASSWORD_FILE: /run/secrets/dawarich/SMTP_PASSWORD
+      SMTP_FROM: dawarich@zech.co
+      SMTP_AUTHENTICATION: plain
+      SMTP_STARTTLS: "true"
+      SMTP_OPEN_TIMEOUT: "5"
+      SMTP_READ_TIMEOUT: "5"
+      OIDC_CLIENT_ID_FILE: /run/secrets/dawarich/OIDC_CLIENT_ID
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/dawarich/OIDC_CLIENT_SECRET
+      OIDC_ISSUER: https://sso.zech.co/application/o/dawarich/
+      OIDC_REDIRECT_URI: https://dawarich.zech.co/users/auth/openid_connect/callback
+      OIDC_PROVIDER_NAME: Authentik
+      OIDC_AUTO_REGISTER: "true"
+      ALLOW_EMAIL_PASSWORD_REGISTRATION: "false"
+      ALLOW_EMAIL_PASSWORD_LOGIN: "false"
     volumes:
       - ../../appdata/dawarich/public:/var/app/public
       - ../../appdata/dawarich/watched:/var/app/tmp/imports/watched
       - ../../appdata/dawarich/storage:/var/app/storage
+      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - /run/cicada/dawarich:/run/secrets/dawarich:ro
     networks:
       - proxy
       - internal

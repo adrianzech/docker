@@ -12,14 +12,7 @@
 | `OIDC_CLIENT_ID` | Authentik client ID | Authentik |
 | `OIDC_CLIENT_SECRET` | Authentik client secret | Authentik |
 
-## Update `.env`
-
-To update the local `.env` with the generated values:
-
-```bash
-sed -i "s|^DATABASE_PASSWORD=.*|DATABASE_PASSWORD=$(openssl rand -base64 32)|" .env
-sed -i "s|^SECRET_KEY_BASE=.*|SECRET_KEY_BASE=$(openssl rand -hex 64)|" .env
-```
+Store the required values in Cicada `komodo/apps-prod/dawarich`.
 
 ## Authentik OIDC
 

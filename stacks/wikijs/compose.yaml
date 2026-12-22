@@ -1,3 +1,9 @@
+x-cicada:
+  uid: 1000
+  legacy_public:
+    DB_NAME: [database.POSTGRES_DB, wiki.DB_NAME]
+    DB_USER: [database.POSTGRES_USER, wiki.DB_USER]
+
 services:
   database:
     container_name: wikijs-database
@@ -10,11 +16,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: wikijs
+      POSTGRES_USER: wikijs
+      POSTGRES_PASSWORD_FILE: /run/secrets/wikijs/DB_PASS
     volumes:
       - ../../appdata/wikijs/database:/var/lib/postgresql
+      - /run/cicada/wikijs:/run/secrets/wikijs:ro
     networks:
       - internal
       - database-backup
@@ -23,6 +30,8 @@ services:
     container_name: wikijs-wiki
     image: ghcr.io/requarks/wiki:3.11.0
     restart: unless-stopped
+    command: ["node", "--no-experimental-webstorage", "backend"]
+    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DB_PASS", "ADMIN_EMAIL", "ADMIN_PASS", "--", "tini", "-s", "--"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/_ready', { redirect: 'error' }).then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
       start_period: 60s
@@ -40,13 +49,15 @@ services:
       traefik.http.services.wikijs.loadbalancer.server.port: "3000"
     environment:
       DB_HOST: wikijs-database
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASS: ${DB_PASS}
-      ADMIN_EMAIL: ${ADMIN_EMAIL}
-      ADMIN_PASS: ${ADMIN_PASS}
+      DB_NAME: wikijs
+      DB_USER: wikijs
+      DB_PASS_FILE: /run/secrets/wikijs/DB_PASS
+      ADMIN_EMAIL_FILE: /run/secrets/wikijs/ADMIN_EMAIL
+      ADMIN_PASS_FILE: /run/secrets/wikijs/ADMIN_PASS
     volumes:
       - ../../appdata/wikijs/data:/wiki/data
+      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - /run/cicada/wikijs:/run/secrets/wikijs:ro
     networks:
       - proxy
       - internal

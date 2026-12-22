@@ -7,6 +7,8 @@
 | `OIDC_CLIENT_ID` | Authentik client ID | Authentik |
 | `OIDC_CLIENT_SECRET` | Authentik client secret | Authentik |
 
+Store the required values in Cicada `komodo/apps-prod/profilarr`.
+
 ## Authentik OIDC
 
 | Authentik setting | Value |

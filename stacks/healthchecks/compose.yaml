@@ -1,3 +1,9 @@
+x-cicada:
+  uid: 999
+  legacy_public:
+    DATABASE_NAME: [database.POSTGRES_DB, healthchecks.DB_NAME]
+    DATABASE_USER: [database.POSTGRES_USER, healthchecks.DB_USER]
+
 services:
   database:
     container_name: healthchecks-database
@@ -10,11 +16,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: healthchecks
+      POSTGRES_USER: healthchecks
+      POSTGRES_PASSWORD_FILE: /run/secrets/healthchecks/DATABASE_PASSWORD
     volumes:
       - ../../appdata/healthchecks/postgres:/var/lib/postgresql
+      - /run/cicada/healthchecks:/run/secrets/healthchecks:ro
     networks:
       - internal
       - database-backup
@@ -23,6 +30,7 @@ services:
     container_name: healthchecks
     image: healthchecks/healthchecks:v5.1
     restart: unless-stopped
+    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "EMAIL_HOST_USER", "PUSHOVER_SUBSCRIPTION_URL", "--", "/opt/healthchecks/run.sh"]
     labels:
       kop.enable: "true"
       traefik.enable: "true"
@@ -32,15 +40,33 @@ services:
       traefik.http.routers.healthchecks.tls: "true"
       traefik.http.routers.healthchecks.middlewares: "security-headers@file,compression@file"
       traefik.http.services.healthchecks.loadbalancer.server.port: "8000"
-    env_file:
-      - .env
     environment:
       DB: postgres
       DB_HOST: database
       DB_PORT: 5432
-      DB_NAME: ${DATABASE_NAME}
-      DB_USER: ${DATABASE_USER}
-      DB_PASSWORD: ${DATABASE_PASSWORD}
+      DB_NAME: healthchecks
+      DB_USER: healthchecks
+      DB_PASSWORD_FILE: /run/secrets/healthchecks/DATABASE_PASSWORD
+      DEBUG: "False"
+      SECRET_KEY_FILE: /run/secrets/healthchecks/SECRET_KEY
+      ALLOWED_HOSTS: healthchecks.zech.co,healthchecks
+      SITE_ROOT: https://healthchecks.zech.co
+      SITE_LOGO_URL: https://cdn.jsdelivr.net/gh/selfhst/icons@main/png/healthchecks.png
+      REGISTRATION_OPEN: "False"
+      DEFAULT_FROM_EMAIL: healthchecks@zech.co
+      EMAIL_HOST: smtp.eu.mailgun.org
+      EMAIL_HOST_USER_FILE: /run/secrets/healthchecks/EMAIL_HOST_USER
+      EMAIL_HOST_PASSWORD_FILE: /run/secrets/healthchecks/EMAIL_HOST_PASSWORD
+      EMAIL_PORT: "587"
+      EMAIL_USE_TLS: "True"
+      EMAIL_USE_VERIFICATION: "True"
+      PUSHOVER_API_TOKEN_FILE: /run/secrets/healthchecks/PUSHOVER_API_TOKEN
+      PUSHOVER_EMERGENCY_EXPIRATION: "86400"
+      PUSHOVER_EMERGENCY_RETRY_DELAY: "300"
+      PUSHOVER_SUBSCRIPTION_URL_FILE: /run/secrets/healthchecks/PUSHOVER_SUBSCRIPTION_URL
+    volumes:
+      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - /run/cicada/healthchecks:/run/secrets/healthchecks:ro
     networks:
       - proxy
       - internal

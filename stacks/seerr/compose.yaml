@@ -1,3 +1,9 @@
+x-cicada:
+  uid: 1000
+  legacy_public:
+    DATABASE_NAME: [database.POSTGRES_DB, seerr.DB_NAME]
+    DATABASE_USER: [database.POSTGRES_USER, seerr.DB_USER]
+
 services:
   database:
     container_name: seerr-database
@@ -10,11 +16,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: seerr
+      POSTGRES_USER: seerr
+      POSTGRES_PASSWORD_FILE: /run/secrets/seerr/DATABASE_PASSWORD
     volumes:
       - ../../appdata/seerr/database:/var/lib/postgresql
+      - /run/cicada/seerr:/run/secrets/seerr:ro
     networks:
       - internal
       - database-backup
@@ -23,6 +30,8 @@ services:
     container_name: seerr
     image: ghcr.io/seerr-team/seerr:preview-new-oidc
     restart: unless-stopped
+    command: ["npm", "start"]
+    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DB_PASS", "--", "docker-entrypoint.sh"]
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1"]
       start_period: 20s
@@ -43,11 +52,13 @@ services:
       DB_TYPE: postgres
       DB_HOST: database
       DB_PORT: 5432
-      DB_NAME: ${DATABASE_NAME}
-      DB_USER: ${DATABASE_USER}
-      DB_PASS: ${DATABASE_PASSWORD}
+      DB_NAME: seerr
+      DB_USER: seerr
+      DB_PASS_FILE: /run/secrets/seerr/DATABASE_PASSWORD
     volumes:
       - ../../appdata/seerr/config:/app/config
+      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - /run/cicada/seerr:/run/secrets/seerr:ro
     networks:
       - proxy
       - internal
