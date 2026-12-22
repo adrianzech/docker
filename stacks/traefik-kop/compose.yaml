@@ -1,3 +1,16 @@
+x-cicada:
+  mounts: {}
+  env_files:
+    agent:
+      local: komodo-env/traefik-kop.env
+      uid: 1000
+      keys: [REDIS_PASS]
+  shared:
+    REDIS_PASS: komodo/shared/traefik
+  legacy_secret:
+    REDIS_PASS: TRAEFIK_REDIS_PASSWORD
+  retain_public: [KOP_HOSTNAME, KOP_PROXY_NETWORK]
+
 services:
   socket-proxy:
     container_name: traefik-kop-socket-proxy
@@ -24,10 +37,11 @@ services:
     container_name: traefik-kop-agent
     image: ghcr.io/jittering/traefik-kop:0.22.0
     restart: unless-stopped
+    env_file:
+      - /run/cicada/komodo-env/traefik-kop.env
     environment:
       KOP_HOSTNAME: ${KOP_HOSTNAME}
       REDIS_ADDR: traefik-edge-valkey:6379
-      REDIS_PASS: ${TRAEFIK_REDIS_PASSWORD:?Set TRAEFIK_REDIS_PASSWORD}
       REDIS_TTL: 180
       DOCKER_ADDR: tcp://socket-proxy:2375
       SKIP_REPLACE: 1
