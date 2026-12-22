@@ -1,3 +1,11 @@
+x-cicada:
+  mounts:
+    authentik: 1000
+    authentik-database: 0
+  legacy_public:
+    DATABASE_NAME: [database.POSTGRES_DB, server.AUTHENTIK_POSTGRESQL__NAME, worker.AUTHENTIK_POSTGRESQL__NAME]
+    DATABASE_USER: [database.POSTGRES_USER, server.AUTHENTIK_POSTGRESQL__USER, worker.AUTHENTIK_POSTGRESQL__USER]
+
 services:
   database:
     container_name: authentik-database
@@ -10,11 +18,12 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD_FILE: /run/secrets/authentik-database/DATABASE_PASSWORD
     volumes:
       - ../../appdata/authentik/database:/var/lib/postgresql
+      - /run/cicada/authentik-database:/run/secrets/authentik-database:ro
     networks:
       - internal
       - database-backup
@@ -44,16 +53,24 @@ services:
       traefik.http.routers.authentik-outpost.tls: "true"
       traefik.http.routers.authentik-outpost.priority: "100"
       traefik.http.routers.authentik-outpost.service: "authentik"
-    env_file:
-      - .env
     environment:
       AUTHENTIK_POSTGRESQL__HOST: database
-      AUTHENTIK_POSTGRESQL__NAME: ${DATABASE_NAME}
-      AUTHENTIK_POSTGRESQL__USER: ${DATABASE_USER}
-      AUTHENTIK_POSTGRESQL__PASSWORD: ${DATABASE_PASSWORD}
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: file:///run/secrets/authentik/DATABASE_PASSWORD
+      AUTHENTIK_SECRET_KEY: file:///run/secrets/authentik/AUTHENTIK_SECRET_KEY
+      AUTHENTIK_EMAIL__HOST: smtp.eu.mailgun.org
+      AUTHENTIK_EMAIL__PORT: "587"
+      AUTHENTIK_EMAIL__USERNAME: file:///run/secrets/authentik/AUTHENTIK_EMAIL__USERNAME
+      AUTHENTIK_EMAIL__PASSWORD: file:///run/secrets/authentik/AUTHENTIK_EMAIL__PASSWORD
+      AUTHENTIK_EMAIL__USE_TLS: "true"
+      AUTHENTIK_EMAIL__USE_SSL: "false"
+      AUTHENTIK_EMAIL__TIMEOUT: "10"
+      AUTHENTIK_EMAIL__FROM: sso@zech.co
     volumes:
       - ../../appdata/authentik/data:/data
       - ../../appdata/authentik/templates:/templates
+      - /run/cicada/authentik:/run/secrets/authentik:ro
     networks:
       - proxy
       - internal
@@ -72,17 +89,25 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
-    env_file:
-      - .env
     environment:
       AUTHENTIK_POSTGRESQL__HOST: database
-      AUTHENTIK_POSTGRESQL__NAME: ${DATABASE_NAME}
-      AUTHENTIK_POSTGRESQL__USER: ${DATABASE_USER}
-      AUTHENTIK_POSTGRESQL__PASSWORD: ${DATABASE_PASSWORD}
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: file:///run/secrets/authentik/DATABASE_PASSWORD
+      AUTHENTIK_SECRET_KEY: file:///run/secrets/authentik/AUTHENTIK_SECRET_KEY
+      AUTHENTIK_EMAIL__HOST: smtp.eu.mailgun.org
+      AUTHENTIK_EMAIL__PORT: "587"
+      AUTHENTIK_EMAIL__USERNAME: file:///run/secrets/authentik/AUTHENTIK_EMAIL__USERNAME
+      AUTHENTIK_EMAIL__PASSWORD: file:///run/secrets/authentik/AUTHENTIK_EMAIL__PASSWORD
+      AUTHENTIK_EMAIL__USE_TLS: "true"
+      AUTHENTIK_EMAIL__USE_SSL: "false"
+      AUTHENTIK_EMAIL__TIMEOUT: "10"
+      AUTHENTIK_EMAIL__FROM: sso@zech.co
     volumes:
       - ../../appdata/authentik/data:/data
       - ../../appdata/authentik/templates:/templates
       - ../../appdata/authentik/certs:/certs
+      - /run/cicada/authentik:/run/secrets/authentik:ro
     networks:
       - internal
       - socket-proxy

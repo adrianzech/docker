@@ -1,3 +1,14 @@
+x-cicada:
+  uid: 0
+  legacy_public:
+    DATABASE_NAME: [database.POSTGRES_DB, server.FORGEJO__database__NAME]
+    DATABASE_USER: [database.POSTGRES_USER, server.FORGEJO__database__USER]
+  legacy_persisted:
+    - FORGEJO__service__REQUIRE_SIGNIN_VIEW
+    - FORGEJO__service__ENABLE_INTERNAL_SIGNIN
+    - FORGEJO__service__ALLOW_ONLY_EXTERNAL_REGISTRATION
+    - FORGEJO__service__ENABLE_BASIC_AUTHENTICATION
+
 services:
   database:
     container_name: forgejo-database
@@ -12,11 +23,12 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: forgejo
+      POSTGRES_USER: forgejo
+      POSTGRES_PASSWORD_FILE: /run/secrets/forgejo/DATABASE_PASSWORD
     volumes:
       - ../../appdata/forgejo/database:/var/lib/postgresql
+      - /run/cicada/forgejo:/run/secrets/forgejo:ro
     networks:
       - internal
 
@@ -24,6 +36,8 @@ services:
     container_name: forgejo-server
     image: data.forgejo.org/forgejo/forgejo:17.0.4
     restart: unless-stopped
+    command: ["/usr/bin/s6-svscan", "/etc/s6"]
+    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "FORGEJO__database__PASSWD", "--", "/usr/bin/entrypoint"]
     labels:
       kop.enable: "true"
       traefik.enable: "true"
@@ -38,19 +52,27 @@ services:
       traefik.tcp.routers.forgejo-ssh.entrypoints: "forgejossh"
       traefik.tcp.routers.forgejo-ssh.service: "forgejo-ssh"
       traefik.tcp.services.forgejo-ssh.loadbalancer.server.port: "22"
-    env_file:
-      - .env
     environment:
       FORGEJO__database__DB_TYPE: postgres
       FORGEJO__database__HOST: database:5432
-      FORGEJO__database__NAME: ${DATABASE_NAME}
-      FORGEJO__database__USER: ${DATABASE_USER}
-      FORGEJO__database__PASSWD: ${DATABASE_PASSWORD}
+      FORGEJO__database__NAME: forgejo
+      FORGEJO__database__USER: forgejo
+      FORGEJO__database__PASSWD_FILE: /run/secrets/forgejo/DATABASE_PASSWORD
       USER_UID: 1000
       USER_GID: 1000
+      TZ: Europe/Vienna
+      FORGEJO__server__SSH_PORT: "2222"
+      FORGEJO__server__SSH_LISTEN_PORT: "22"
+      FORGEJO__webhook__ALLOWED_HOST_LIST: "*.zech.co"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      FORGEJO__service__ENABLE_INTERNAL_SIGNIN: "false"
+      FORGEJO__service__ALLOW_ONLY_EXTERNAL_REGISTRATION: "true"
+      FORGEJO__service__ENABLE_BASIC_AUTHENTICATION: "false"
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ../../appdata/forgejo/server/data:/data
+      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - /run/cicada/forgejo:/run/secrets/forgejo:ro
     networks:
       - proxy
       - internal
