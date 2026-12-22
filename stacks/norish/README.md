@@ -12,7 +12,7 @@
 
 Store the required values in Cicada `komodo/apps-prod/norish`.
 
-Obscura has no shell or file-secret option. Cicada delivers only `OBSCURA_CDP_TOKEN` as `/run/cicada/norish-obscura.env`; the token is visible in Docker container inspection and may appear in Komodo configuration logs.
+Obscura has no shell or file-secret option. Cicada delivers only `OBSCURA_CDP_TOKEN` as `/run/cicada/komodo-env/norish-obscura.env`. The Komodo Periphery on the target server needs the read-only directory bind `/run/cicada/komodo-env:/run/cicada/komodo-env:ro` to resolve this file. The token is visible in Docker container inspection and may appear in Komodo configuration logs.
 
 ## Authentik OIDC
 

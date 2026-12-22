@@ -4,7 +4,7 @@ x-cicada:
     norish-database: 0
   env_files:
     obscura:
-      local: norish-obscura.env
+      local: komodo-env/norish-obscura.env
       uid: 1000
       keys: [OBSCURA_CDP_TOKEN]
   legacy_public:
@@ -109,7 +109,7 @@ services:
     image: norishapp/obscura:0.2.7-norish.1
     restart: unless-stopped
     env_file:
-      - /run/cicada/norish-obscura.env
+      - /run/cicada/komodo-env/norish-obscura.env
     networks:
       - internal
 
