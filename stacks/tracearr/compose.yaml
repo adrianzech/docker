@@ -46,7 +46,7 @@ services:
 
   tracearr:
     container_name: tracearr-app
-    image: ghcr.io/connorgallopo/tracearr:3.3.3
+    image: ghcr.io/connorgallopo/tracearr:3.4.0
     restart: unless-stopped
     command: ["node", "apps/server/dist/index.js"]
     entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASSWORD", "JWT_SECRET", "COOKIE_SECRET", "BETTER_AUTH_SECRET", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "--expand", "DATABASE_URL", "--", "/entrypoint.sh"]
