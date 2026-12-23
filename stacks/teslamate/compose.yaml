@@ -31,7 +31,7 @@ services:
 
   teslamate:
     container_name: teslamate-app
-    image: teslamate/teslamate:4.5.0
+    image: teslamate/teslamate:4.6.0
     restart: unless-stopped
     command: ["bin/teslamate", "start"]
     entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASS", "ENCRYPTION_KEY", "--", "tini", "--", "/bin/dash", "/entrypoint.sh"]
