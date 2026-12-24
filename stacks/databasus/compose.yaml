@@ -1,7 +1,7 @@
 services:
   databasus:
     container_name: databasus
-    image: databasus/databasus:v3.85.0
+    image: databasus/databasus:v3.86.0
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "databasus", "healthcheck"]
