@@ -1,5 +1,12 @@
 x-cicada:
   uid: 1000
+  filesystems:
+    seerr:
+      local: seerr-config
+      file: runtime.env
+      uid: 1000
+      settings:
+        DB_PASS: DATABASE_PASSWORD
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, seerr.DB_NAME]
     DATABASE_USER: [database.POSTGRES_USER, seerr.DB_USER]
@@ -30,8 +37,7 @@ services:
     container_name: seerr
     image: ghcr.io/seerr-team/seerr:preview-new-oidc
     restart: unless-stopped
-    command: ["npm", "start"]
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DB_PASS", "--", "docker-entrypoint.sh"]
+    command: ["node", "--env-file=/run/secrets/seerr-config/runtime.env", "dist/index.js"]
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1"]
       start_period: 20s
@@ -54,11 +60,10 @@ services:
       DB_PORT: 5432
       DB_NAME: seerr
       DB_USER: seerr
-      DB_PASS_FILE: /run/secrets/seerr/DATABASE_PASSWORD
+      NODE_ENV: production
     volumes:
       - ../../appdata/seerr/config:/app/config
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
-      - /run/cicada/seerr:/run/secrets/seerr:ro
+      - /run/cicada/seerr-config:/run/secrets/seerr-config:ro
     networks:
       - proxy
       - internal

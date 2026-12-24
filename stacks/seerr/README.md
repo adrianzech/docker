@@ -6,6 +6,8 @@
 
 Store the required values in Cicada `komodo/apps-prod/seerr`.
 
+The migration tool maps `DATABASE_PASSWORD` to `DB_PASS` in a read-only Cicada file. Node.js loads it at startup. Use a single-line Base64 or hex password. When updating the image, verify the production start command still runs `node dist/index.js`.
+
 ## Authentik OIDC
 
 | Authentik setting | Value |
