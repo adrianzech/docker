@@ -9,9 +9,11 @@
 
 Store the required values in Cicada `komodo/apps-prod/versitygw`.
 
+Komodo Periphery needs the read-only `/run/cicada/komodo-env` mount for `versitygw.env`. Docker exposes the two root credentials in the container environment.
+
 ## Create an S3 user
 
-Replace every placeholder below with the root credentials from `.env` and the
+Replace every placeholder below with the root credentials from Cicada and the
 new user's intended access key and secret. Do not use the literal example
 values as credentials.
 

@@ -12,3 +12,5 @@
 | `STORES` | `steam,epic,fab,prime,gog,ubisoft` | — |
 
 Store the required values in Cicada `komodo/apps-prod/free-games-claimer`.
+
+Cicada delivers those values through the application's read-only `/fgc/.env` file.

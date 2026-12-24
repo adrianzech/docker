@@ -6,7 +6,6 @@ services:
     container_name: profilarr
     image: ghcr.io/dictionarry-hub/profilarr:2.3.1
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "--", "/sbin/tini", "--", "/entrypoint.sh"]
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:$${PORT}/api/v1/health || exit 1"]
       start_period: 10s
@@ -36,7 +35,6 @@ services:
       OIDC_CLIENT_SECRET_FILE: /run/secrets/profilarr/OIDC_CLIENT_SECRET
     volumes:
       - ../../appdata/profilarr/config:/config
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
       - /run/cicada/profilarr:/run/secrets/profilarr:ro
     networks:
       - proxy
