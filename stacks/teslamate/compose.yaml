@@ -69,7 +69,7 @@ services:
 
   grafana:
     container_name: teslamate-grafana
-    image: teslamate/grafana:4.5.0
+    image: teslamate/grafana:4.6.0
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASS", "--", "/run.sh"]
     labels:
