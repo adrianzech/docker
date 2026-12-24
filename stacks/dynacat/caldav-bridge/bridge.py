@@ -7,12 +7,21 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, time, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-CALDAV_URL = os.environ.get("FASTMAIL_CALDAV_URL", "").strip()
-CALDAV_USERNAME = os.environ.get("FASTMAIL_USERNAME", "")
-CALDAV_PASSWORD = os.environ.get("FASTMAIL_APP_PASSWORD", "")
+
+def read_setting(name):
+    path = os.environ.get(f"{name}_FILE")
+    if path:
+        return Path(path).read_bytes().decode("utf-8")
+    return os.environ.get(name, "")
+
+
+CALDAV_URL = read_setting("FASTMAIL_CALDAV_URL").strip()
+CALDAV_USERNAME = read_setting("FASTMAIL_USERNAME")
+CALDAV_PASSWORD = read_setting("FASTMAIL_APP_PASSWORD")
 LOCAL_TIMEZONE = ZoneInfo(os.environ.get("TZ", "Europe/Vienna"))
 PORT = int(os.environ.get("PORT", "8090"))
 FASTMAIL_CALDAV_HOST = "caldav.fastmail.com"

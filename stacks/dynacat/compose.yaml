@@ -1,15 +1,21 @@
 x-cicada:
   mounts:
-    dynacat: 0
     dynacat-bridge: 65532
+  config_files:
+    - caldav-bridge/bridge.py
+  env_files:
+    dynacat:
+      local: dynacat-runtime/runtime.env
+      container_file: /run/secrets/dynacat-runtime/runtime.env
+      uid: 0
+      keys: [DYNACAT_AUTH_SECRET, DYNACAT_OIDC_CLIENT_ID, DYNACAT_OIDC_CLIENT_SECRET, SONARR_API_KEY, RADARR_API_KEY, FRESHRSS_UNREAD_FEED_URL, FORGEJO_TOKEN, GRIDTIME_API_KEY, PAPERLESS_API_TOKEN, KARAKEEP_API_KEY]
 
 services:
   caldav-bridge:
     container_name: dynacat-caldav-bridge
     image: python:3.15.2-alpine3.23
     restart: unless-stopped
-    command: ["-u", "/app/bridge.py"]
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "FASTMAIL_CALDAV_URL", "FASTMAIL_USERNAME", "FASTMAIL_APP_PASSWORD", "--", "python"]
+    command: ["python", "-u", "/app/bridge.py"]
     user: 65532:65532
     working_dir: /app
     security_opt:
@@ -29,7 +35,6 @@ services:
     volumes:
       - ./caldav-bridge/bridge.py:/app/bridge.py:ro
       - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
       - /run/cicada/dynacat-bridge:/run/secrets/dynacat-bridge:ro
     networks:
       - internal
@@ -38,7 +43,7 @@ services:
     container_name: dynacat
     image: panonim/dynacat:3.0.4
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DYNACAT_AUTH_SECRET", "DYNACAT_OIDC_CLIENT_ID", "DYNACAT_OIDC_CLIENT_SECRET", "SONARR_API_KEY", "RADARR_API_KEY", "FRESHRSS_UNREAD_FEED_URL", "FORGEJO_TOKEN", "GRIDTIME_API_KEY", "PAPERLESS_API_TOKEN", "KARAKEEP_API_KEY", "--", "/app/entrypoint.sh", "--config", "/app/config/dynacat.yml"]
+    command: ["--env-file=/run/secrets/dynacat-runtime/runtime.env"]
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -60,22 +65,11 @@ services:
       TZ: Europe/Vienna
       DYNACAT_OIDC_ISSUER_URL: https://sso.zech.co/application/o/dynacat/
       DYNACAT_OIDC_REDIRECT_URL: https://dashboard.zech.co/api/oidc/callback
-      DYNACAT_AUTH_SECRET_FILE: /run/secrets/dynacat/DYNACAT_AUTH_SECRET
-      DYNACAT_OIDC_CLIENT_ID_FILE: /run/secrets/dynacat/DYNACAT_OIDC_CLIENT_ID
-      DYNACAT_OIDC_CLIENT_SECRET_FILE: /run/secrets/dynacat/DYNACAT_OIDC_CLIENT_SECRET
-      SONARR_API_KEY_FILE: /run/secrets/dynacat/SONARR_API_KEY
-      RADARR_API_KEY_FILE: /run/secrets/dynacat/RADARR_API_KEY
-      FRESHRSS_UNREAD_FEED_URL_FILE: /run/secrets/dynacat/FRESHRSS_UNREAD_FEED_URL
-      FORGEJO_TOKEN_FILE: /run/secrets/dynacat/FORGEJO_TOKEN
-      GRIDTIME_API_KEY_FILE: /run/secrets/dynacat/GRIDTIME_API_KEY
-      PAPERLESS_API_TOKEN_FILE: /run/secrets/dynacat/PAPERLESS_API_TOKEN
-      KARAKEEP_API_KEY_FILE: /run/secrets/dynacat/KARAKEEP_API_KEY
     volumes:
       - ../../appdata/dynacat/config:/app/config:ro
       - ../../appdata/dynacat/assets:/app/assets:ro
       - ../../appdata/dynacat/data:/app/data
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
-      - /run/cicada/dynacat:/run/secrets/dynacat:ro
+      - /run/cicada/dynacat-runtime:/run/secrets/dynacat-runtime:ro
     networks:
       - proxy
       - internal

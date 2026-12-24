@@ -18,6 +18,8 @@
 
 Store the required values in Cicada `komodo/apps-prod/dynacat`.
 
+Dynacat loads its runtime values through its native `--env-file` option. The CalDAV bridge reads its credentials from the mounted Cicada secret files.
+
 ## Authentik OIDC
 
 | Authentik setting | Value |

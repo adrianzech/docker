@@ -9,9 +9,11 @@
 | `NEXTCLOUD_ADMIN_PASSWORD` | Initial administrator password | `openssl rand -base64 32` |
 | `SMTP_NAME` | SMTP username | SMTP provider |
 | `SMTP_PASSWORD` | SMTP password or app password | SMTP provider |
-| `EUROOFFICE_JWT_SECRET` | Persistent Euro Office JWT secret | `openssl rand -hex 32` |
+| `JWT_SECRET` | Persistent Euro Office JWT secret | `openssl rand -hex 32` |
 
 Store the required values in Cicada `komodo/apps-prod/nextcloud`.
+
+Nextcloud and cron read the SMTP username through `zz-cicada-smtp.config.php`. Euro-Office receives only its JWT secret through `komodo-env/nextcloud-office.env`, which makes the value visible in the Docker container environment.
 
 ## Single Sign On (SSO)
 

@@ -2,7 +2,13 @@ x-cicada:
   mounts:
     nextcloud: 33
     nextcloud-database: 0
-    nextcloud-office: 0
+  config_files:
+    - zz-cicada-smtp.config.php
+  env_files:
+    euro-office:
+      local: komodo-env/nextcloud-office.env
+      uid: 1000
+      keys: [JWT_SECRET]
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, nextcloud.POSTGRES_DB, cron.POSTGRES_DB]
     DATABASE_USER: [database.POSTGRES_USER, nextcloud.POSTGRES_USER, cron.POSTGRES_USER]
@@ -48,8 +54,6 @@ services:
     container_name: nextcloud-server
     image: nextcloud:35.0.4
     restart: unless-stopped
-    command: ["apache2-foreground"]
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "SMTP_NAME", "--", "/entrypoint.sh"]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost/status.php >/dev/null"]
       start_period: 60s
@@ -89,7 +93,7 @@ services:
     volumes:
       - ../../appdata/nextcloud/data:/var/www/html
       - /mnt/cloud:/var/www/html/data
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - ./zz-cicada-smtp.config.php:/var/www/html/config/zz-cicada-smtp.config.php:ro
       - /run/cicada/nextcloud:/run/secrets/nextcloud:ro
     networks:
       - proxy
@@ -104,7 +108,7 @@ services:
     container_name: nextcloud-cron
     image: nextcloud:35.0.4
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "POSTGRES_PASSWORD", "NEXTCLOUD_ADMIN_USER", "NEXTCLOUD_ADMIN_PASSWORD", "SMTP_NAME", "SMTP_PASSWORD", "--", "/cron.sh"]
+    entrypoint: ["/cron.sh"]
     environment:
       TRUSTED_PROXIES: 172.16.0.0/12
       OVERWRITEHOST: cloud.zech.co
@@ -121,15 +125,12 @@ services:
       POSTGRES_DB: nextcloud
       POSTGRES_USER: nextcloud
       REDIS_HOST: valkey
-      POSTGRES_PASSWORD_FILE: /run/secrets/nextcloud/DATABASE_PASSWORD
-      NEXTCLOUD_ADMIN_USER_FILE: /run/secrets/nextcloud/NEXTCLOUD_ADMIN_USER
-      NEXTCLOUD_ADMIN_PASSWORD_FILE: /run/secrets/nextcloud/NEXTCLOUD_ADMIN_PASSWORD
       SMTP_NAME_FILE: /run/secrets/nextcloud/SMTP_NAME
       SMTP_PASSWORD_FILE: /run/secrets/nextcloud/SMTP_PASSWORD
     volumes:
       - ../../appdata/nextcloud/data:/var/www/html
       - /mnt/cloud:/var/www/html/data
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - ./zz-cicada-smtp.config.php:/var/www/html/config/zz-cicada-smtp.config.php:ro
       - /run/cicada/nextcloud:/run/secrets/nextcloud:ro
     networks:
       - internal
@@ -141,7 +142,6 @@ services:
     container_name: nextcloud-euro-office
     image: ghcr.io/euro-office/documentserver:v9.3.10
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "JWT_SECRET", "--", "/entrypoint.sh"]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost/healthcheck | grep -qx true"]
       start_period: 60s
@@ -157,15 +157,14 @@ services:
       traefik.http.routers.nextcloud-office.tls: "true"
       traefik.http.routers.nextcloud-office.middlewares: "internal-only@file,security-headers@file,compression@file"
       traefik.http.services.nextcloud-office.loadbalancer.server.port: "80"
+    env_file:
+      - /run/cicada/komodo-env/nextcloud-office.env
     environment:
       JWT_ENABLED: 'true'
-      JWT_SECRET_FILE: /run/secrets/nextcloud-office/JWT_SECRET
     volumes:
       - ../../appdata/nextcloud/euro-office/data:/var/lib/euro-office/documentserver
       - ../../appdata/nextcloud/euro-office/logs:/var/log/euro-office/documentserver
       - ../../appdata/nextcloud/euro-office/config:/etc/euro-office/documentserver
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
-      - /run/cicada/nextcloud-office:/run/secrets/nextcloud-office:ro
     networks:
       - proxy
       - internal
