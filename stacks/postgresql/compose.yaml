@@ -1,9 +1,12 @@
 x-cicada:
   uid: 0
 
+x-deploy:
+  servers: [apps-prod, apps-dev]
+
 services:
   database:
-    container_name: postgresql
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: postgres:18.7-alpine
     restart: unless-stopped
     healthcheck:
@@ -13,9 +16,9 @@ services:
       timeout: 5s
       retries: 5
     ports:
-      - "5432:5432"
+      - "${PORT:-5432}:5432"
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgresql/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/postgresql/postgres:/var/lib/postgresql
-      - /run/cicada/postgresql:/run/secrets/postgresql:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/postgres:/var/lib/postgresql
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/postgresql:ro
