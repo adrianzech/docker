@@ -1,0 +1,13 @@
+http:
+  routers:
+    wildcard-zech-dev:
+      rule: Host(`wildcard.zech.dev`)
+      entryPoints:
+        - websecure
+      service: noop@internal
+      tls:
+        certResolver: letsencrypt
+        domains:
+          - main: zech.dev
+            sans:
+              - "*.zech.dev"
