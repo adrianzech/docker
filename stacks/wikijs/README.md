@@ -8,6 +8,8 @@
 
 Store the required values in Cicada `komodo/apps-prod/wikijs`.
 
+Wiki.js reads the database password through `DB_PASS_FILE`. Node loads the initial admin credentials directly from the read-only Cicada bootstrap file with `--env-file`.
+
 ## Authentik OIDC
 
 Configure the Wiki.js OpenID Connect login with the following settings.

@@ -1,5 +1,7 @@
 x-cicada:
   uid: 999
+  config_files:
+    - local_settings.py
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, healthchecks.DB_NAME]
     DATABASE_USER: [database.POSTGRES_USER, healthchecks.DB_USER]
@@ -30,7 +32,6 @@ services:
     container_name: healthchecks
     image: healthchecks/healthchecks:v5.1
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "EMAIL_HOST_USER", "PUSHOVER_SUBSCRIPTION_URL", "--", "/opt/healthchecks/run.sh"]
     labels:
       kop.enable: "true"
       traefik.enable: "true"
@@ -65,7 +66,7 @@ services:
       PUSHOVER_EMERGENCY_RETRY_DELAY: "300"
       PUSHOVER_SUBSCRIPTION_URL_FILE: /run/secrets/healthchecks/PUSHOVER_SUBSCRIPTION_URL
     volumes:
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
+      - ./local_settings.py:/opt/healthchecks/hc/local_settings.py:ro
       - /run/cicada/healthchecks:/run/secrets/healthchecks:ro
     networks:
       - proxy

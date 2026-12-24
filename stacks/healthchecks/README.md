@@ -12,3 +12,5 @@
 | `PUSHOVER_SUBSCRIPTION_URL` | Pushover subscription URL | Pushover |
 
 Store the required values in Cicada `komodo/apps-prod/healthchecks`.
+
+Healthchecks reads the SMTP username and Pushover subscription URL from the mounted secret files through `local_settings.py`.
