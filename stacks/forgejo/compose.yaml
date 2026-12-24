@@ -1,5 +1,7 @@
 x-cicada:
-  uid: 0
+  mounts:
+    forgejo: 0
+    forgejo-server: 1000
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, server.FORGEJO__database__NAME]
     DATABASE_USER: [database.POSTGRES_USER, server.FORGEJO__database__USER]
@@ -36,8 +38,12 @@ services:
     container_name: forgejo-server
     image: data.forgejo.org/forgejo/forgejo:17.0.5
     restart: unless-stopped
-    command: ["/usr/bin/s6-svscan", "/etc/s6"]
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "FORGEJO__database__PASSWD", "--", "/usr/bin/entrypoint"]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--output", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      start_period: 30s
+      interval: 30s
+      timeout: 5s
+      retries: 5
     labels:
       kop.enable: "true"
       traefik.enable: "true"
@@ -57,7 +63,8 @@ services:
       FORGEJO__database__HOST: database:5432
       FORGEJO__database__NAME: forgejo
       FORGEJO__database__USER: forgejo
-      FORGEJO__database__PASSWD_FILE: /run/secrets/forgejo/DATABASE_PASSWORD
+      FORGEJO__database__PASSWD: ""
+      FORGEJO__database__PASSWD_URI: file:///run/secrets/forgejo-server/DATABASE_PASSWORD
       USER_UID: 1000
       USER_GID: 1000
       TZ: Europe/Vienna
@@ -71,8 +78,7 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - ../../appdata/forgejo/server/data:/data
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
-      - /run/cicada/forgejo:/run/secrets/forgejo:ro
+      - /run/cicada/forgejo-server:/run/secrets/forgejo-server:ro
     networks:
       - proxy
       - internal
