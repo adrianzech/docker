@@ -1,6 +1,9 @@
+x-deploy:
+  servers: [apps-prod, apps-dev]
+
 services:
   bentopdf:
-    container_name: bentopdf
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: ghcr.io/alam00000/bentopdf-simple:2.8.12
     restart: unless-stopped
     healthcheck:
@@ -10,18 +13,18 @@ services:
       timeout: 5s
       retries: 3
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.bentopdf.rule: "Host(`pdf.zech.co`)"
-      traefik.http.routers.bentopdf.entrypoints: "websecure"
-      traefik.http.routers.bentopdf.tls: "true"
-      traefik.http.routers.bentopdf.middlewares: "authentik@file,security-headers@file,compression@file"
-      traefik.http.services.bentopdf.loadbalancer.server.port: "8080"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-pdf}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=authentik@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=8080"
     networks:
       - proxy
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true

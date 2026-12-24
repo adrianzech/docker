@@ -1,21 +1,24 @@
+x-deploy:
+  servers: [apps-prod, apps-dev]
+
 services:
   it-tools:
-    container_name: it-tools
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: sharevb/it-tools:2026.11.22
     restart: unless-stopped
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.it-tools.rule: "Host(`tools.zech.co`)"
-      traefik.http.routers.it-tools.entrypoints: "websecure"
-      traefik.http.routers.it-tools.tls: "true"
-      traefik.http.routers.it-tools.middlewares: "authentik@file,security-headers@file,compression@file"
-      traefik.http.services.it-tools.loadbalancer.server.port: "8080"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-tools}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=authentik@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=8080"
     networks:
       - proxy
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
