@@ -1,5 +1,11 @@
 x-cicada:
   uid: 0
+  env_files:
+    app:
+      local: dawarich-runtime/runtime.env
+      container_file: /run/secrets/dawarich-runtime/runtime.env
+      uid: 0
+      keys: [DATABASE_PASSWORD, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, SECRET_KEY_BASE, SMTP_PASSWORD, SMTP_SERVER, SMTP_USERNAME]
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, app.DATABASE_NAME]
     DATABASE_USER: [database.POSTGRES_USER, app.DATABASE_USERNAME]
@@ -46,7 +52,7 @@ services:
     image: freikin/dawarich:1.26.1
     restart: unless-stopped
     command: ["bin/rails", "server", "-p", "3000", "-b", "::"]
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASSWORD", "SECRET_KEY_BASE", "SMTP_SERVER", "SMTP_USERNAME", "SMTP_PASSWORD", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "--", "web-entrypoint.sh"]
+    entrypoint: ["bundle", "exec", "dotenv", "-f", "/run/secrets/dawarich-runtime/runtime.env", "--", "web-entrypoint.sh"]
     stop_grace_period: 60s
     healthcheck:
       test: ["CMD-SHELL", "wget --header='X-Forwarded-Proto: https' -qO - http://127.0.0.1:3000/api/v1/health | grep -q '\"status\"\\s*:\\s*\"ok\"'"]
@@ -72,9 +78,7 @@ services:
       DATABASE_USERNAME: dawarich
       DATABASE_NAME: dawarich
       DATABASE_USER: dawarich
-      DATABASE_PASSWORD_FILE: /run/secrets/dawarich/DATABASE_PASSWORD
       RAILS_ENV: production
-      SECRET_KEY_BASE_FILE: /run/secrets/dawarich/SECRET_KEY_BASE
       APPLICATION_HOSTS: dawarich.zech.co
       APPLICATION_PROTOCOL: https
       TIME_ZONE: Europe/Vienna
@@ -82,18 +86,13 @@ services:
       STORE_GEODATA: "true"
       BACKGROUND_PROCESSING_CONCURRENCY: "3"
       DOMAIN: dawarich.zech.co
-      SMTP_SERVER_FILE: /run/secrets/dawarich/SMTP_SERVER
       SMTP_PORT: "587"
       SMTP_DOMAIN: zech.co
-      SMTP_USERNAME_FILE: /run/secrets/dawarich/SMTP_USERNAME
-      SMTP_PASSWORD_FILE: /run/secrets/dawarich/SMTP_PASSWORD
       SMTP_FROM: dawarich@zech.co
       SMTP_AUTHENTICATION: plain
       SMTP_STARTTLS: "true"
       SMTP_OPEN_TIMEOUT: "5"
       SMTP_READ_TIMEOUT: "5"
-      OIDC_CLIENT_ID_FILE: /run/secrets/dawarich/OIDC_CLIENT_ID
-      OIDC_CLIENT_SECRET_FILE: /run/secrets/dawarich/OIDC_CLIENT_SECRET
       OIDC_ISSUER: https://sso.zech.co/application/o/dawarich/
       OIDC_REDIRECT_URI: https://dawarich.zech.co/users/auth/openid_connect/callback
       OIDC_PROVIDER_NAME: Authentik
@@ -104,8 +103,7 @@ services:
       - ../../appdata/dawarich/public:/var/app/public
       - ../../appdata/dawarich/watched:/var/app/tmp/imports/watched
       - ../../appdata/dawarich/storage:/var/app/storage
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
-      - /run/cicada/dawarich:/run/secrets/dawarich:ro
+      - /run/cicada/dawarich-runtime:/run/secrets/dawarich-runtime:ro
     networks:
       - proxy
       - internal

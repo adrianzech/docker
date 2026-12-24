@@ -17,6 +17,8 @@
 
 Store the required values in Cicada `komodo/apps-prod/karakeep`.
 
+The image’s `s6-envdir` reads the selected Cicada secret files before `/init` starts the web and worker services. Meilisearch uses a separate read-only `config.toml` containing only the master key. Use a single-line master key without quotes or backslashes.
+
 ## Authentik OIDC
 
 Create an OAuth2/OpenID provider for Karakeep and set its discovery URL, client

@@ -1,15 +1,24 @@
 x-cicada:
   mounts:
     karakeep: 0
-    karakeep-meilisearch: 0
+  env_dirs:
+    karakeep:
+      local: karakeep
+      keys: [MEILI_MASTER_KEY, NEXTAUTH_SECRET, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, OAUTH_WELLKNOWN_URL, SMTP_HOST, SMTP_PASSWORD, SMTP_USER]
+  filesystems:
+    meilisearch:
+      local: karakeep-search
+      uid: 0
+      file: config.toml
+      settings:
+        master_key: MEILI_MASTER_KEY
 
 services:
   meilisearch:
     container_name: karakeep-meilisearch
     image: getmeili/meilisearch:v1.60.2
     restart: unless-stopped
-    command: ["/bin/sh", "-c", "/bin/meilisearch"]
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "MEILI_MASTER_KEY", "--", "tini", "--"]
+    command: ["/bin/meilisearch", "--config-file-path", "/run/secrets/karakeep-search/config.toml"]
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:7700/health"]
       start_period: 30s
@@ -21,11 +30,9 @@ services:
       BROWSER_WEB_URL: http://chrome:9222
       MEILI_NO_ANALYTICS: 'true'
       MEILI_UPGRADE_DB: 'true'
-      MEILI_MASTER_KEY_FILE: /run/secrets/karakeep-meilisearch/MEILI_MASTER_KEY
     volumes:
       - ../../appdata/karakeep/meilisearch:/meili_data
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
-      - /run/cicada/karakeep-meilisearch:/run/secrets/karakeep-meilisearch:ro
+      - /run/cicada/karakeep-search:/run/secrets/karakeep-search:ro
     networks:
       - internal
 
@@ -33,7 +40,7 @@ services:
     container_name: karakeep
     image: ghcr.io/karakeep-app/karakeep:0.36.0
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "NEXTAUTH_SECRET", "MEILI_MASTER_KEY", "OAUTH_WELLKNOWN_URL", "OAUTH_CLIENT_ID", "OAUTH_CLIENT_SECRET", "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "--", "/init"]
+    entrypoint: ["/command/s6-envdir", "-fnL", "/run/secrets/karakeep", "/init"]
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000"]
       start_period: 60s
@@ -66,17 +73,8 @@ services:
       OPENAI_API_KEY: ''
       MEILI_ADDR: http://meilisearch:7700
       BROWSER_WEB_URL: http://chrome:9222
-      NEXTAUTH_SECRET_FILE: /run/secrets/karakeep/NEXTAUTH_SECRET
-      MEILI_MASTER_KEY_FILE: /run/secrets/karakeep/MEILI_MASTER_KEY
-      OAUTH_WELLKNOWN_URL_FILE: /run/secrets/karakeep/OAUTH_WELLKNOWN_URL
-      OAUTH_CLIENT_ID_FILE: /run/secrets/karakeep/OAUTH_CLIENT_ID
-      OAUTH_CLIENT_SECRET_FILE: /run/secrets/karakeep/OAUTH_CLIENT_SECRET
-      SMTP_HOST_FILE: /run/secrets/karakeep/SMTP_HOST
-      SMTP_USER_FILE: /run/secrets/karakeep/SMTP_USER
-      SMTP_PASSWORD_FILE: /run/secrets/karakeep/SMTP_PASSWORD
     volumes:
       - ../../appdata/karakeep/data:/data
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
       - /run/cicada/karakeep:/run/secrets/karakeep:ro
     networks:
       - proxy

@@ -14,6 +14,8 @@
 
 Store the required values in Cicada `komodo/apps-prod/dawarich`.
 
+The bundled Ruby dotenv CLI reads the Cicada file before the original web entrypoint checks PostgreSQL and starts Rails. Only the app receives the runtime file.
+
 ## Authentik OIDC
 
 | Authentik setting | Value |
