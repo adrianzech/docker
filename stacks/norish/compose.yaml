@@ -1,12 +1,22 @@
 x-cicada:
   mounts:
-    norish: 1000
     norish-database: 0
   env_files:
     obscura:
       local: komodo-env/norish-obscura.env
       uid: 1000
       keys: [OBSCURA_CDP_TOKEN]
+  filesystems:
+    norish:
+      local: norish-config
+      file: runtime.env
+      uid: 1000
+      settings:
+        DATABASE_URL: "postgres://norish:{{DATABASE_PASSWORD}}@database:5432/norish"
+        MASTER_KEY: MASTER_KEY
+        OBSCURA_CDP_TOKEN: OBSCURA_CDP_TOKEN
+        OIDC_CLIENT_ID: OIDC_CLIENT_ID
+        OIDC_CLIENT_SECRET: OIDC_CLIENT_SECRET
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, norish.DATABASE_NAME]
     DATABASE_USER: [database.POSTGRES_USER, norish.DATABASE_USER]
@@ -52,8 +62,7 @@ services:
     container_name: norish-app
     image: norishapp/norish:v0.28.0-beta
     restart: unless-stopped
-    command: ["node", "--max-semi-space-size=4", "--optimize-for-size", "--import", "/app/compiled-workspace-hooks.mjs", "/app/apps/web/server/index.js"]
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASSWORD", "MASTER_KEY", "OBSCURA_CDP_TOKEN", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "--expand", "DATABASE_URL", "--", "norish-entrypoint"]
+    command: ["node", "--env-file=/run/secrets/norish-config/runtime.env", "--max-semi-space-size=4", "--optimize-for-size", "--import", "/app/compiled-workspace-hooks.mjs", "/app/apps/web/server/index.js"]
     user: "1000:1000"
     healthcheck:
       test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3000/api/v1/health', r => process.exit(r.statusCode===200?0:1))\""]
@@ -73,26 +82,19 @@ services:
     environment:
       DATABASE_NAME: norish
       DATABASE_USER: norish
-      DATABASE_PASSWORD_FILE: /run/secrets/norish/DATABASE_PASSWORD
-      DATABASE_URL_TEMPLATE: "postgres://norish:{{DATABASE_PASSWORD}}@database:5432/norish"
       VALKEY_URL: valkey://valkey:6379
       OBSCURA_ENDPOINT: ws://obscura:9222
       AUTH_URL: https://norish.zech.co
-      MASTER_KEY_FILE: /run/secrets/norish/MASTER_KEY
-      OBSCURA_CDP_TOKEN_FILE: /run/secrets/norish/OBSCURA_CDP_TOKEN
       UPLOADS_DIR: /app/uploads
       DEFAULT_LOCALE: de-informal
       ENABLED_LOCALES: en,de-informal,de-formal
       PASSWORD_AUTH_ENABLED: "false"
       OIDC_NAME: Authentik
       OIDC_ISSUER: https://sso.zech.co
-      OIDC_CLIENT_ID_FILE: /run/secrets/norish/OIDC_CLIENT_ID
-      OIDC_CLIENT_SECRET_FILE: /run/secrets/norish/OIDC_CLIENT_SECRET
       OIDC_WELLKNOWN: https://sso.zech.co/application/o/norish/.well-known/openid-configuration
     volumes:
       - ../../appdata/norish/uploads:/app/uploads
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
-      - /run/cicada/norish:/run/secrets/norish:ro
+      - /run/cicada/norish-config:/run/secrets/norish-config:ro
     networks:
       - proxy
       - internal
