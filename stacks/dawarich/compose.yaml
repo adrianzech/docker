@@ -52,7 +52,7 @@ services:
 
   app:
     container_name: dawarich-app
-    image: freikin/dawarich:1.26.2
+    image: freikin/dawarich:1.26.3
     restart: unless-stopped
     command: ["bin/rails", "server", "-p", "3000", "-b", "::"]
     entrypoint: ["bundle", "exec", "dotenv", "-f", "/run/secrets/dawarich-runtime/runtime.env", "--", "web-entrypoint.sh"]
