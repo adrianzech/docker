@@ -1,5 +1,5 @@
 x-deploy:
-  servers: [apps-prod, apps-dev]
+  servers: [apps-prod]
 
 services:
   bentopdf:
