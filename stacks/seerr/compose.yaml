@@ -10,6 +10,8 @@ x-cicada:
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, seerr.DB_NAME]
     DATABASE_USER: [database.POSTGRES_USER, seerr.DB_USER]
+  generate:
+    DATABASE_PASSWORD: { format: base64, bytes: 32 }
 
 services:
   database:

@@ -13,6 +13,9 @@ x-cicada:
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, teslamate.DATABASE_NAME, grafana.DATABASE_NAME]
     DATABASE_USER: [database.POSTGRES_USER, teslamate.DATABASE_USER, grafana.DATABASE_USER]
+  generate:
+    DATABASE_PASSWORD: { format: base64, bytes: 32 }
+    ENCRYPTION_KEY: { format: hex, bytes: 32 }
 
 services:
   database:

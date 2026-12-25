@@ -12,6 +12,10 @@ x-cicada:
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, nextcloud.POSTGRES_DB, cron.POSTGRES_DB]
     DATABASE_USER: [database.POSTGRES_USER, nextcloud.POSTGRES_USER, cron.POSTGRES_USER]
+  generate:
+    DATABASE_PASSWORD: { format: base64, bytes: 32 }
+    JWT_SECRET: { format: hex, bytes: 32 }
+    NEXTCLOUD_ADMIN_PASSWORD: { format: base64, bytes: 32 }
 
 services:
   database:

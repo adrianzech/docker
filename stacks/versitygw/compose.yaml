@@ -5,6 +5,9 @@ x-cicada:
       local: komodo-env/versitygw.env
       uid: 1000
       keys: [ROOT_ACCESS_KEY, ROOT_SECRET_KEY]
+  generate:
+    ROOT_ACCESS_KEY: { format: hex, bytes: 16 }
+    ROOT_SECRET_KEY: { format: hex, bytes: 32 }
 
 services:
   versitygw:

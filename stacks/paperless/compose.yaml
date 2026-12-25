@@ -3,6 +3,9 @@ x-cicada:
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, webserver.PAPERLESS_DBNAME]
     DATABASE_USER: [database.POSTGRES_USER, webserver.PAPERLESS_DBUSER]
+  generate:
+    DATABASE_PASSWORD: { format: base64, bytes: 32 }
+    PAPERLESS_SECRET_KEY: { format: base64, bytes: 64 }
 
 services:
   database:

@@ -5,6 +5,11 @@ x-cicada:
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, server.SPARKY_FITNESS_DB_NAME]
     DATABASE_USER: [database.POSTGRES_USER, server.SPARKY_FITNESS_DB_USER]
+  generate:
+    BETTER_AUTH_SECRET: { format: hex, bytes: 32 }
+    DATABASE_PASSWORD: { format: base64, bytes: 32 }
+    SPARKY_FITNESS_API_ENCRYPTION_KEY: { format: hex, bytes: 32 }
+    SPARKY_FITNESS_APP_DB_PASSWORD: { format: base64, bytes: 32 }
 
 services:
   database:

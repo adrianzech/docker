@@ -1,5 +1,7 @@
 x-cicada:
   uid: 0
+  generate:
+    DATABASE_PASSWORD: { format: base64, bytes: 32 }
 
 x-deploy:
   servers: [apps-prod, apps-dev]

@@ -13,6 +13,9 @@ x-cicada:
       settings:
         db-password: DATABASE_PASSWORD
         bootstrap-admin-password: KEYCLOAK_ADMIN_PASSWORD
+  generate:
+    DATABASE_PASSWORD: { format: base64, bytes: 32 }
+    KEYCLOAK_ADMIN_PASSWORD: { format: base64, bytes: 32 }
 
 services:
   database:

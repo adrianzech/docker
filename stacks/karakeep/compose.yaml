@@ -12,6 +12,9 @@ x-cicada:
       file: config.toml
       settings:
         master_key: MEILI_MASTER_KEY
+  generate:
+    MEILI_MASTER_KEY: { format: alnum, length: 48 }
+    NEXTAUTH_SECRET: { format: base64, bytes: 36 }
 
 services:
   meilisearch:

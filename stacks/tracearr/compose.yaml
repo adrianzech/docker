@@ -17,6 +17,11 @@ x-cicada:
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, tracearr.DATABASE_NAME]
     DATABASE_USER: [database.POSTGRES_USER, tracearr.DATABASE_USER]
+  generate:
+    BETTER_AUTH_SECRET: { format: hex, bytes: 32 }
+    COOKIE_SECRET: { format: hex, bytes: 32 }
+    DATABASE_PASSWORD: { format: hex, bytes: 32 }
+    JWT_SECRET: { format: hex, bytes: 32 }
 
 services:
   database:

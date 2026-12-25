@@ -3,6 +3,9 @@ x-cicada:
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, speedtest-tracker.DB_DATABASE]
     DATABASE_USER: [database.POSTGRES_USER, speedtest-tracker.DB_USERNAME]
+  generate:
+    APP_KEY: { format: base64, bytes: 32, prefix: "base64:" }
+    DATABASE_PASSWORD: { format: base64, bytes: 32 }
 
 services:
   database:

@@ -9,6 +9,9 @@ x-cicada:
   legacy_public:
     DB_NAME: [database.POSTGRES_DB, wiki.DB_NAME]
     DB_USER: [database.POSTGRES_USER, wiki.DB_USER]
+  generate:
+    ADMIN_PASS: { format: hex, bytes: 32 }
+    DB_PASS: { format: hex, bytes: 32 }
 
 services:
   database:

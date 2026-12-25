@@ -3,6 +3,8 @@ x-cicada:
   legacy_public:
     DATABASE_NAME: database.POSTGRES_DB
     DATABASE_USER: database.POSTGRES_USER
+  generate:
+    DATABASE_PASSWORD: { format: base64, bytes: 32 }
 
 services:
   database:

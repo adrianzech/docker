@@ -20,6 +20,10 @@ x-cicada:
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, norish.DATABASE_NAME]
     DATABASE_USER: [database.POSTGRES_USER, norish.DATABASE_USER]
+  generate:
+    DATABASE_PASSWORD: { format: hex, bytes: 32 }
+    MASTER_KEY: { format: base64, bytes: 32 }
+    OBSCURA_CDP_TOKEN: { format: hex, bytes: 32 }
 
 services:
   database:
