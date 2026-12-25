@@ -29,7 +29,7 @@ services:
 
   server:
     container_name: sparkyfitness-server
-    image: codewithcj/sparkyfitness_server:v1.13.2
+    image: codewithcj/sparkyfitness_server:v1.14.1
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "/usr/bin/curl", "-f", "http://127.0.0.1:3010/api/health/ready"]
