@@ -3,6 +3,13 @@ x-cicada:
     teslamate: 10000
     teslamate-database: 0
     teslamate-grafana: 472
+  config_files: [release.env, datasource.yml]
+  release:
+    teslamate:
+      local: teslamate
+      settings:
+        DATABASE_PASS: DATABASE_PASSWORD
+        ENCRYPTION_KEY: ENCRYPTION_KEY
   legacy_public:
     DATABASE_NAME: [database.POSTGRES_DB, teslamate.DATABASE_NAME, grafana.DATABASE_NAME]
     DATABASE_USER: [database.POSTGRES_USER, teslamate.DATABASE_USER, grafana.DATABASE_USER]
@@ -34,7 +41,6 @@ services:
     image: teslamate/teslamate:4.6.0
     restart: unless-stopped
     command: ["bin/teslamate", "start"]
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASS", "ENCRYPTION_KEY", "--", "tini", "--", "/bin/dash", "/entrypoint.sh"]
     labels:
       kop.enable: "true"
       traefik.enable: "true"
@@ -48,15 +54,16 @@ services:
       DATABASE_HOST: database
       DATABASE_NAME: teslamate
       DATABASE_USER: teslamate
-      DATABASE_PASS_FILE: /run/secrets/teslamate/DATABASE_PASSWORD
-      ENCRYPTION_KEY_FILE: /run/secrets/teslamate/ENCRYPTION_KEY
+      RELEASE_VSN: "4.6.0"
       MQTT_HOST: mosquitto
       MQTT_HOME_ASSISTANT_DISCOVERY: "true"
       MQTT_HOME_ASSISTANT_DISCOVERY_URL: https://teslamate.zech.co/
       MQTT_HOME_ASSISTANT_DISCOVERY_PREFIX: homeassistant
+    configs:
+      - source: teslamate-config
+        target: /opt/app/releases/4.6.0/env.sh
     volumes:
       - ../../appdata/teslamate/import:/opt/app/import
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
       - /run/cicada/teslamate:/run/secrets/teslamate:ro
     networks:
       - proxy
@@ -71,7 +78,6 @@ services:
     container_name: teslamate-grafana
     image: teslamate/grafana:4.6.0
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "DATABASE_PASS", "--", "/run.sh"]
     labels:
       kop.enable: "true"
       traefik.enable: "true"
@@ -85,7 +91,7 @@ services:
       DATABASE_HOST: database
       DATABASE_NAME: teslamate
       DATABASE_USER: teslamate
-      DATABASE_PASS_FILE: /run/secrets/teslamate-grafana/DATABASE_PASSWORD
+      GF_TESLAMATE_DATABASE_PASS__FILE: /run/secrets/teslamate-grafana/DATABASE_PASSWORD
       GF_SERVER_ROOT_URL: https://teslamate-grafana.zech.co
       GF_AUTH_BASIC_ENABLED: "false"
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
@@ -103,9 +109,11 @@ services:
       GF_AUTH_GENERIC_OAUTH_NAME_ATTRIBUTE_PATH: name
       GF_AUTH_GENERIC_OAUTH_EMAIL_ATTRIBUTE_PATH: email
       GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(groups[*], 'Admins') && 'Admin' || contains(groups[*], 'Grafana Editors') && 'Editor' || 'Viewer'"
+    configs:
+      - source: grafana-config
+        target: /etc/grafana/provisioning/datasources/datasource.yml
     volumes:
       - ../../appdata/teslamate/grafana:/var/lib/grafana
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
       - /run/cicada/teslamate-grafana:/run/secrets/teslamate-grafana:ro
     networks:
       - proxy
@@ -130,6 +138,13 @@ services:
       - ../../appdata/teslamate/mosquitto/data:/mosquitto/data
     networks:
       - internal
+
+configs:
+  teslamate-config:
+    file: ./release.env
+
+  grafana-config:
+    file: ./datasource.yml
 
 networks:
   proxy:
