@@ -6,17 +6,83 @@ x-cicada:
     REDIS_PASS: komodo/shared/traefik
   legacy_secret:
     REDIS_PASS: TRAEFIK_REDIS_PASSWORD
-  legacy_public:
-    LE_EMAIL: traefik.TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL
+  filesystems:
+    valkey:
+      local: edge-valkey
+      uid: 999
+      file: valkey.conf
+      template: |
+        save ""
+        appendonly no
+        notify-keyspace-events KEA
+        requirepass "{{REDIS_PASS}}"
+    traefik:
+      local: edge-traefik
+      uid: 0
+      file: traefik.yaml
+      template: |
+        global:
+          checkNewVersion: false
+          sendAnonymousUsage: false
+          aliasHeadersStrategy: delete
+
+        api:
+          dashboard: true
+          insecure: true
+
+        ping: {}
+
+        log:
+          level: INFO
+
+        accessLog:
+          filePath: /var/log/traefik/access.log
+
+        entryPoints:
+          web:
+            address: ":80"
+            http:
+              redirections:
+                entryPoint:
+                  to: websecure
+                  scheme: https
+          websecure:
+            address: ":443"
+            transport:
+              respondingTimeouts:
+                readTimeout: 0s
+                idleTimeout: 0s
+          forgejossh:
+            address: ":2222"
+
+        providers:
+          redis:
+            endpoints:
+              - traefik-edge-valkey:6379
+            password: "{{REDIS_PASS}}"
+          file:
+            directory: /etc/traefik/dynamic
+            watch: true
+
+        certificatesResolvers:
+          letsencrypt:
+            acme:
+              email: adrian@zech.co
+              storage: /etc/traefik/acme/acme.json
+              dnsChallenge:
+                provider: cloudflare
+                resolvers:
+                  - 1.1.1.1:53
+                  - 1.0.0.1:53
 
 services:
   valkey:
     container_name: traefik-edge-valkey
     image: valkey/valkey:9.2.2-alpine
     restart: unless-stopped
-    entrypoint: ["tini", "--", "/bin/sh", "/usr/local/bin/cicada-env.sh", "VALKEYCLI_AUTH", "--", "/bin/sh", "-c", "exec docker-entrypoint.sh valkey-server --save '' --appendonly no --notify-keyspace-events KEA --requirepass \"$$VALKEYCLI_AUTH\""]
+    command: ["valkey-server", "/run/secrets/edge-valkey/valkey.conf"]
     healthcheck:
-      test: ["CMD-SHELL", "VALKEYCLI_AUTH=\"$$(cat /run/secrets/traefik-redis/REDIS_PASS)\" valkey-cli --raw ping | grep -Fx PONG"]
+      test: ["CMD-SHELL", "valkey-cli --askpass --raw ping < \"$$VALKEYCLI_AUTH_FILE\" 2>/dev/null | grep -Fx PONG"]
       start_period: 10s
       interval: 30s
       timeout: 5s
@@ -24,8 +90,8 @@ services:
     environment:
       VALKEYCLI_AUTH_FILE: /run/secrets/traefik-redis/REDIS_PASS
     volumes:
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
       - /run/cicada/traefik-redis:/run/secrets/traefik-redis:ro
+      - /run/cicada/edge-valkey:/run/secrets/edge-valkey:ro
     tmpfs:
       - /data
     networks:
@@ -35,10 +101,9 @@ services:
     container_name: traefik-edge-traefik
     image: traefik:v3.8.3
     restart: unless-stopped
-    command: ["traefik"]
-    entrypoint: ["/bin/sh", "/usr/local/bin/cicada-env.sh", "TRAEFIK_PROVIDERS_REDIS_PASSWORD", "--", "/entrypoint.sh"]
+    command: ["--configFile=/run/secrets/edge-traefik/traefik.yaml"]
     healthcheck:
-      test: ["CMD", "/bin/sh", "/usr/local/bin/cicada-env.sh", "TRAEFIK_PROVIDERS_REDIS_PASSWORD", "--", "traefik", "healthcheck"]
+      test: ["CMD", "traefik", "healthcheck", "--configFile=/run/secrets/edge-traefik/traefik.yaml"]
       start_period: 20s
       interval: 30s
       timeout: 5s
@@ -49,36 +114,12 @@ services:
       - "2222:2222"
       - "127.0.0.1:8080:8080"
     environment:
-      TRAEFIK_GLOBAL_CHECKNEWVERSION: "false"
-      TRAEFIK_GLOBAL_SENDANONYMOUSUSAGE: "false"
-      TRAEFIK_GLOBAL_ALIASHEADERSSTRATEGY: delete
-      TRAEFIK_API_DASHBOARD: "true"
-      TRAEFIK_API_INSECURE: "true"
-      TRAEFIK_PING: "true"
-      TRAEFIK_LOG_LEVEL: INFO
-      TRAEFIK_ACCESSLOG_FILEPATH: /var/log/traefik/access.log
-      TRAEFIK_ENTRYPOINTS_WEB_ADDRESS: ":80"
-      TRAEFIK_ENTRYPOINTS_WEB_HTTP_REDIRECTIONS_ENTRYPOINT_TO: websecure
-      TRAEFIK_ENTRYPOINTS_WEB_HTTP_REDIRECTIONS_ENTRYPOINT_SCHEME: https
-      TRAEFIK_ENTRYPOINTS_WEBSECURE_ADDRESS: ":443"
-      TRAEFIK_ENTRYPOINTS_WEBSECURE_TRANSPORT_RESPONDINGTIMEOUTS_READTIMEOUT: "0s"
-      TRAEFIK_ENTRYPOINTS_WEBSECURE_TRANSPORT_RESPONDINGTIMEOUTS_IDLETIMEOUT: "0s"
-      TRAEFIK_ENTRYPOINTS_FORGEJOSSH_ADDRESS: ":2222"
-      TRAEFIK_PROVIDERS_REDIS_ENDPOINTS: traefik-edge-valkey:6379
-      TRAEFIK_PROVIDERS_REDIS_PASSWORD_FILE: /run/secrets/traefik-redis/REDIS_PASS
-      TRAEFIK_PROVIDERS_FILE_DIRECTORY: /etc/traefik/dynamic
-      TRAEFIK_PROVIDERS_FILE_WATCH: "true"
-      TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: adrian@zech.co
-      TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_STORAGE: /etc/traefik/acme/acme.json
-      TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_DNSCHALLENGE_PROVIDER: cloudflare
-      TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_DNSCHALLENGE_RESOLVERS: 1.1.1.1:53,1.0.0.1:53
       CF_DNS_API_TOKEN_FILE: /run/secrets/traefik-edge/CF_DNS_API_TOKEN
     volumes:
       - ../../appdata/traefik-edge/acme:/etc/traefik/acme
       - ../../appdata/traefik-edge/dynamic:/etc/traefik/dynamic:ro
       - ../../appdata/traefik-edge/logs:/var/log/traefik
-      - ../../scripts/cicada/cicada-env.sh:/usr/local/bin/cicada-env.sh:ro
-      - /run/cicada/traefik-redis:/run/secrets/traefik-redis:ro
+      - /run/cicada/edge-traefik:/run/secrets/edge-traefik:ro
       - /run/cicada/traefik-edge:/run/secrets/traefik-edge:ro
     networks:
       - proxy-dev
