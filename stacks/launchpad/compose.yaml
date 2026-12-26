@@ -29,7 +29,7 @@ services:
 
   app:
     container_name: launchpad-app
-    image: git.zech.co/adrianzech/launchpad:0.1.0
+    image: git.zech.co/adrianzech/launchpad:0.2.0
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8080/favicon.svg"]
@@ -76,7 +76,7 @@ services:
 
   worker:
     container_name: launchpad-worker
-    image: git.zech.co/adrianzech/launchpad:0.1.0
+    image: git.zech.co/adrianzech/launchpad:0.2.0
     restart: unless-stopped
     command: ["php", "bin/console", "messenger:consume", "jobs", "--time-limit=3600", "--memory-limit=128M"]
     healthcheck:
