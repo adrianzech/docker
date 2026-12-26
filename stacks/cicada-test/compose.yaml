@@ -1,0 +1,50 @@
+x-deploy:
+  servers: [apps-dev]
+
+x-cicada:
+  uid: 1000
+  env_files:
+    cicada-test:
+      local: cicada-test-runtime/runtime.env
+      container_file: /run/runtime.env
+      auto_load: true
+      uid: 1000
+      keys: [TOKEN]
+  filesystems:
+    cicada-test:
+      local: cicada-test-config
+      file: runtime.env
+      uid: 1000
+      files:
+        DATABASE_URL: "postgres://test:{{DATABASE_PASSWORD}}@database:5432/test"
+      settings:
+        TOKEN: TOKEN
+  generate:
+    DATABASE_PASSWORD: { format: hex, bytes: 32 }
+    TOKEN: { format: hex, bytes: 32 }
+
+services:
+  cicada-test:
+    container_name: cicada-test
+    image: alpine:3.25.1
+    restart: unless-stopped
+    command: ["sleep", "infinity"]
+    user: "1000:1000"
+    healthcheck:
+      test: ["CMD-SHELL", "token=$$(cat \"$$TOKEN_FILE\") && password=$$(cat \"$$DATABASE_PASSWORD_FILE\") && [ -n \"$$token\" ] && [ -n \"$$password\" ] && (TOKEN=; . /run/runtime.env && [ \"$$TOKEN\" = \"$$token\" ]) && (TOKEN=; . /run/secrets/cicada-test-config/runtime.env && [ \"$$TOKEN\" = \"$$token\" ]) && [ \"$$(cat \"$$DATABASE_URL_FILE\")\" = \"postgres://test:$$password@database:5432/test\" ]"]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      TOKEN_FILE: /run/secrets/cicada-test/TOKEN
+      DATABASE_PASSWORD_FILE: /run/secrets/cicada-test/DATABASE_PASSWORD
+      DATABASE_URL_FILE: /run/secrets/cicada-test-config/DATABASE_URL
+    volumes:
+      - /run/cicada/cicada-test:/run/secrets/cicada-test:ro
+      - /run/cicada/cicada-test-config:/run/secrets/cicada-test-config:ro
+      - type: bind
+        source: /run/cicada/cicada-test-runtime/runtime.env
+        target: /run/runtime.env
+        read_only: true
+    network_mode: none
