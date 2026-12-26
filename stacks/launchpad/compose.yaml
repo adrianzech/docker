@@ -1,0 +1,116 @@
+x-cicada:
+  mounts:
+    launchpad: 33
+    launchpad-database: 0
+  generate:
+    APP_SECRET: { format: hex, bytes: 32 }
+    DATABASE_PASSWORD: { format: base64, bytes: 32 }
+
+services:
+  database:
+    container_name: launchpad-database
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "launchpad", "-U", "launchpad"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: launchpad
+      POSTGRES_USER: launchpad
+      POSTGRES_PASSWORD_FILE: /run/secrets/launchpad-database/DATABASE_PASSWORD
+    volumes:
+      - ../../appdata/launchpad/database:/var/lib/postgresql
+      - /run/cicada/launchpad-database:/run/secrets/launchpad-database:ro
+    networks:
+      - internal
+
+  app:
+    container_name: launchpad-app
+    image: git.zech.co/adrianzech/launchpad:0.1.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8080/favicon.svg"]
+      start_period: 30s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-mgmt"
+      traefik.http.routers.launchpad.rule: "Host(`launchpad.zech.co`)"
+      traefik.http.routers.launchpad.entrypoints: "websecure"
+      traefik.http.routers.launchpad.tls: "true"
+      traefik.http.routers.launchpad.middlewares: "internal-only@file,security-headers@file,compression@file"
+      traefik.http.services.launchpad.loadbalancer.server.port: "8080"
+    environment:
+      DEFAULT_URI: https://launchpad.zech.co
+      TRUSTED_PROXIES: 10.250.4.0/24
+      CADDY_TRUSTED_PROXIES: 10.250.4.0/24
+      DATABASE_HOST: database
+      OIDC_ADMIN_GROUP: Admins
+      OPNSENSE_URL: https://fw.local.zech.co:4444
+      OPNSENSE_VERIFY_TLS: "false"
+      APP_SECRET_FILE: /run/secrets/launchpad/APP_SECRET
+      DATABASE_PASSWORD_FILE: /run/secrets/launchpad/DATABASE_PASSWORD
+      OIDC_CLIENT_ID_FILE: /run/secrets/launchpad/OIDC_CLIENT_ID
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/launchpad/OIDC_CLIENT_SECRET
+      FORGEJO_TOKEN_FILE: /run/secrets/launchpad/FORGEJO_TOKEN
+      KOMODO_API_KEY_FILE: /run/secrets/launchpad/KOMODO_API_KEY
+      KOMODO_API_SECRET_FILE: /run/secrets/launchpad/KOMODO_API_SECRET
+      CICADA_API_KEY_FILE: /run/secrets/launchpad/CICADA_API_KEY
+      CICADA_API_SECRET_FILE: /run/secrets/launchpad/CICADA_API_SECRET
+      OPNSENSE_API_KEY_FILE: /run/secrets/launchpad/OPNSENSE_API_KEY
+      OPNSENSE_API_SECRET_FILE: /run/secrets/launchpad/OPNSENSE_API_SECRET
+    volumes:
+      - /run/cicada/launchpad:/run/secrets/launchpad:ro
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+
+  worker:
+    container_name: launchpad-worker
+    image: git.zech.co/adrianzech/launchpad:0.1.0
+    restart: unless-stopped
+    command: ["php", "bin/console", "messenger:consume", "jobs", "--time-limit=3600", "--memory-limit=128M"]
+    healthcheck:
+      disable: true
+    environment:
+      DEFAULT_URI: https://launchpad.zech.co
+      DATABASE_HOST: database
+      OIDC_ADMIN_GROUP: Admins
+      OPNSENSE_URL: https://fw.local.zech.co:4444
+      OPNSENSE_VERIFY_TLS: "false"
+      APP_SECRET_FILE: /run/secrets/launchpad/APP_SECRET
+      DATABASE_PASSWORD_FILE: /run/secrets/launchpad/DATABASE_PASSWORD
+      OIDC_CLIENT_ID_FILE: /run/secrets/launchpad/OIDC_CLIENT_ID
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/launchpad/OIDC_CLIENT_SECRET
+      FORGEJO_TOKEN_FILE: /run/secrets/launchpad/FORGEJO_TOKEN
+      KOMODO_API_KEY_FILE: /run/secrets/launchpad/KOMODO_API_KEY
+      KOMODO_API_SECRET_FILE: /run/secrets/launchpad/KOMODO_API_SECRET
+      CICADA_API_KEY_FILE: /run/secrets/launchpad/CICADA_API_KEY
+      CICADA_API_SECRET_FILE: /run/secrets/launchpad/CICADA_API_SECRET
+      OPNSENSE_API_KEY_FILE: /run/secrets/launchpad/OPNSENSE_API_KEY
+      OPNSENSE_API_SECRET_FILE: /run/secrets/launchpad/OPNSENSE_API_SECRET
+    volumes:
+      - /run/cicada/launchpad:/run/secrets/launchpad:ro
+    networks:
+      - internal
+    depends_on:
+      app:
+        condition: service_healthy
+
+networks:
+  proxy:
+    name: proxy-mgmt
+    external: true
+
+  internal:
+    name: launchpad-internal
+    driver: bridge

@@ -14,6 +14,7 @@
                 - { title: Authentik, url: https://sso.zech.co, description: Zentrale Anmeldung und Identitätsverwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/authentik.svg }
                 - { title: Komodo, url: https://komodo.zech.co, description: Deployment- und Serververwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/komodo.svg }
                 - { title: Cicada, url: https://cicada.zech.co, description: Zentrale Verwaltung von Secrets und Konfigurationen, icon: https://docs.mogh.tech/cicada/img/cicada-silhouette.svg }
+                - { title: Launchpad, url: https://launchpad.zech.co, description: Installation und Deployment von Stacks, icon: https://launchpad.zech.co/favicon.svg }
             - title: Hardware & Netzwerk
               links:
                 - { title: Proxmox, url: https://pve.local.zech.co:8006, description: Virtualisierung und Containerverwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/proxmox.svg }
