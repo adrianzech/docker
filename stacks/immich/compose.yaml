@@ -27,7 +27,7 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/immich/DATABASE_PASSWORD
       POSTGRES_INITDB_ARGS: '--data-checksums'
     volumes:
-      - ../../appdata/immich/database:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/immich/database:/var/lib/postgresql
       - /run/cicada/immich:/run/secrets/immich:ro
     networks:
       - internal
@@ -44,7 +44,7 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../../appdata/immich/valkey:/data
+      - ${APPDATA_PATH:?}/immich/valkey:/data
     networks:
       - internal
 
@@ -71,7 +71,7 @@ services:
       IMMICH_MACHINE_LEARNING_URL: http://machine-learning:3003
     volumes:
       - /mnt/immich:/data
-      - ../../appdata/immich/cache:/cache
+      - ${APPDATA_PATH:?}/immich/cache:/cache
       - /etc/localtime:/etc/localtime:ro
       - /run/cicada/immich:/run/secrets/immich:ro
     networks:

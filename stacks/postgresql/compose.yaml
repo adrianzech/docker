@@ -22,5 +22,5 @@ services:
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgresql/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/postgres:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/postgres:/var/lib/postgresql
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/postgresql:ro

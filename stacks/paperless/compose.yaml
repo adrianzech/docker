@@ -26,7 +26,7 @@ services:
       POSTGRES_USER: paperless
       POSTGRES_PASSWORD_FILE: /run/secrets/paperless/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/paperless/postgres:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/paperless/postgres:/var/lib/postgresql
       - /run/cicada/paperless:/run/secrets/paperless:ro
     networks:
       - internal
@@ -43,7 +43,7 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../../appdata/paperless/valkey:/data
+      - ${APPDATA_PATH:?}/paperless/valkey:/data
     networks:
       - internal
 
@@ -86,8 +86,8 @@ services:
       PAPERLESS_APPS: allauth.socialaccount.providers.openid_connect
       PAPERLESS_SOCIALACCOUNT_PROVIDERS_FILE: /run/secrets/paperless/PAPERLESS_SOCIALACCOUNT_PROVIDERS
     volumes:
-      - ../../appdata/paperless/data:/usr/src/paperless/data
-      - ../../appdata/paperless/media:/usr/src/paperless/media
+      - ${APPDATA_PATH:?}/paperless/data:/usr/src/paperless/data
+      - ${APPDATA_PATH:?}/paperless/media:/usr/src/paperless/media
       - /mnt/scan/Export:/usr/src/paperless/export
       - /mnt/scan/Consume:/usr/src/paperless/consume
       - /run/cicada/paperless:/run/secrets/paperless:ro

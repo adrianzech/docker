@@ -25,7 +25,7 @@ services:
       POSTGRES_USER: freshrss
       POSTGRES_PASSWORD_FILE: /run/secrets/freshrss/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/freshrss:ro
     networks:
       - internal
@@ -55,7 +55,7 @@ services:
       PGID: "1000"
       TZ: Europe/Vienna
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/config:/config
     networks:
       - proxy
       - internal

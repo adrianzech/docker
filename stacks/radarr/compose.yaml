@@ -32,7 +32,7 @@ services:
       PUID: 1000
       PGID: 1000
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/config:/config
       - /mnt/movies:/movies
       - /mnt/downloads:/downloads
     networks:

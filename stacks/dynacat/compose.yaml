@@ -73,7 +73,7 @@ services:
     volumes:
       - ../../appdata/dynacat/config:/app/config:ro
       - ../../appdata/dynacat/assets:/app/assets:ro
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/data:/app/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/data:/app/data
       - /run/cicada/${COMPOSE_PROJECT_NAME}-runtime:/run/secrets/dynacat-runtime:ro
     networks:
       - proxy

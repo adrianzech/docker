@@ -27,7 +27,7 @@ services:
     environment:
       PUBLIC_BASE_URL: "https://${SUBDOMAIN:-twitchdrops}.${DOMAIN:?}"
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/data:/app/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/data:/app/data
     networks:
       - proxy
 

@@ -50,7 +50,7 @@ services:
       NOTIFY_UPDATES: 'false'
       NOTIFY_LOGIN_REQUEST: 'true'
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}-remaster/data:/fgc/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}-remaster/data:/fgc/data
       - type: bind
         source: /run/cicada/${COMPOSE_PROJECT_NAME}-runtime/runtime.env
         target: /fgc/.env

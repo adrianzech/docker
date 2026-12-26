@@ -24,7 +24,7 @@ services:
     environment:
       DISABLE_PASSWORD_AUTH: true
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}:/beszel_data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}:/beszel_data
     networks:
       - proxy
 

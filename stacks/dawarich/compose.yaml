@@ -32,7 +32,7 @@ services:
       POSTGRES_USER: dawarich
       POSTGRES_PASSWORD_FILE: /run/secrets/dawarich/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql/data
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/dawarich:ro
     networks:
       - internal
@@ -49,7 +49,7 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/valkey:/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/valkey:/data
     networks:
       - internal
 
@@ -106,9 +106,9 @@ services:
       ALLOW_EMAIL_PASSWORD_REGISTRATION: "false"
       ALLOW_EMAIL_PASSWORD_LOGIN: "false"
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/public:/var/app/public
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/watched:/var/app/tmp/imports/watched
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/storage:/var/app/storage
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/public:/var/app/public
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/watched:/var/app/tmp/imports/watched
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/storage:/var/app/storage
       - /run/cicada/${COMPOSE_PROJECT_NAME}-runtime:/run/secrets/dawarich-runtime:ro
     networks:
       - proxy

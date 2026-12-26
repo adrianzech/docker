@@ -44,7 +44,7 @@ services:
       POSTGRES_USER: norish
       POSTGRES_PASSWORD_FILE: /run/secrets/norish-database/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
       - /run/cicada/${COMPOSE_PROJECT_NAME}-database:/run/secrets/norish-database:ro
     networks:
       - internal
@@ -61,7 +61,7 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/valkey:/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/valkey:/data
     networks:
       - internal
 
@@ -100,7 +100,7 @@ services:
       OIDC_ISSUER: https://sso.zech.co
       OIDC_WELLKNOWN: https://sso.zech.co/application/o/norish/.well-known/openid-configuration
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/uploads:/app/uploads
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/uploads:/app/uploads
       - /run/cicada/norish-config:/run/secrets/norish-config:ro
     networks:
       - proxy

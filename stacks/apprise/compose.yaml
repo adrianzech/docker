@@ -27,9 +27,9 @@ services:
       APPRISE_WORKER_COUNT: "1"
       APPRISE_ADMIN: "y"
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/attach:/attach
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/plugin:/plugin
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/config:/config
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/attach:/attach
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/plugin:/plugin
     tmpfs:
       - /tmp
     networks:

@@ -36,7 +36,7 @@ services:
       POSTGRES_USER: nextcloud
       POSTGRES_PASSWORD_FILE: /run/secrets/nextcloud-database/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/nextcloud/database:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/nextcloud/database:/var/lib/postgresql
       - /run/cicada/nextcloud-database:/run/secrets/nextcloud-database:ro
     networks:
       - internal
@@ -53,7 +53,7 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../../appdata/nextcloud/valkey:/data
+      - ${APPDATA_PATH:?}/nextcloud/valkey:/data
     networks:
       - internal
 
@@ -98,7 +98,7 @@ services:
       SMTP_NAME_FILE: /run/secrets/nextcloud/SMTP_NAME
       SMTP_PASSWORD_FILE: /run/secrets/nextcloud/SMTP_PASSWORD
     volumes:
-      - ../../appdata/nextcloud/data:/var/www/html
+      - ${APPDATA_PATH:?}/nextcloud/data:/var/www/html
       - /mnt/cloud:/var/www/html/data
       - ./zz-cicada-smtp.config.php:/var/www/html/config/zz-cicada-smtp.config.php:ro
       - /run/cicada/nextcloud:/run/secrets/nextcloud:ro
@@ -135,7 +135,7 @@ services:
       SMTP_NAME_FILE: /run/secrets/nextcloud/SMTP_NAME
       SMTP_PASSWORD_FILE: /run/secrets/nextcloud/SMTP_PASSWORD
     volumes:
-      - ../../appdata/nextcloud/data:/var/www/html
+      - ${APPDATA_PATH:?}/nextcloud/data:/var/www/html
       - /mnt/cloud:/var/www/html/data
       - ./zz-cicada-smtp.config.php:/var/www/html/config/zz-cicada-smtp.config.php:ro
       - /run/cicada/nextcloud:/run/secrets/nextcloud:ro
@@ -169,9 +169,9 @@ services:
     environment:
       JWT_ENABLED: 'true'
     volumes:
-      - ../../appdata/nextcloud/euro-office/data:/var/lib/euro-office/documentserver
-      - ../../appdata/nextcloud/euro-office/logs:/var/log/euro-office/documentserver
-      - ../../appdata/nextcloud/euro-office/config:/etc/euro-office/documentserver
+      - ${APPDATA_PATH:?}/nextcloud/euro-office/data:/var/lib/euro-office/documentserver
+      - ${APPDATA_PATH:?}/nextcloud/euro-office/logs:/var/log/euro-office/documentserver
+      - ${APPDATA_PATH:?}/nextcloud/euro-office/config:/etc/euro-office/documentserver
     networks:
       - proxy
       - internal

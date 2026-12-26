@@ -30,9 +30,9 @@ services:
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
       - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=8080"
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/data:/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/data:/data
       - type: bind
-        source: ../../appdata/${COMPOSE_PROJECT_NAME}/htpasswd
+        source: ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/htpasswd
         target: /run/webdav/htpasswd
         read_only: true
         bind:

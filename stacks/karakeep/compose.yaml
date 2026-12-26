@@ -37,7 +37,7 @@ services:
       MEILI_NO_ANALYTICS: 'true'
       MEILI_UPGRADE_DB: 'true'
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/meilisearch:/meili_data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/meilisearch:/meili_data
       - /run/cicada/karakeep-search:/run/secrets/karakeep-search:ro
     networks:
       - internal
@@ -80,7 +80,7 @@ services:
       MEILI_ADDR: http://meilisearch:7700
       BROWSER_WEB_URL: http://chrome:9222
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/data:/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/data:/data
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/karakeep:ro
     networks:
       - proxy

@@ -30,7 +30,7 @@ services:
       POSTGRES_USER: sparkyfitness
       POSTGRES_PASSWORD_FILE: /run/secrets/sparkyfitness-database/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/postgresql:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/postgresql:/var/lib/postgresql
       - /run/cicada/${COMPOSE_PROJECT_NAME}-database:/run/secrets/sparkyfitness-database:ro
     networks:
       - internal
@@ -82,8 +82,8 @@ services:
       SPARKY_FITNESS_EMAIL_USER_FILE: /run/secrets/sparkyfitness/SPARKY_FITNESS_EMAIL_USER
       SPARKY_FITNESS_EMAIL_PASS_FILE: /run/secrets/sparkyfitness/SPARKY_FITNESS_EMAIL_PASS
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/backup:/app/SparkyFitnessServer/backup
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/uploads:/app/SparkyFitnessServer/uploads
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/backup:/app/SparkyFitnessServer/backup
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/uploads:/app/SparkyFitnessServer/uploads
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/sparkyfitness:ro
     networks:
       - internal

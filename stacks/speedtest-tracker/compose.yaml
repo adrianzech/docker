@@ -26,7 +26,7 @@ services:
       POSTGRES_USER: speedtest_tracker
       POSTGRES_PASSWORD_FILE: /run/secrets/speedtest-tracker/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/speedtest-tracker:ro
     networks:
       - internal
@@ -73,7 +73,7 @@ services:
       MAIL_FROM_ADDRESS: speedtest@zech.co
       MAIL_FROM_NAME: Speedtest Tracker
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/config:/config
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/speedtest-tracker:ro
     networks:
       - proxy

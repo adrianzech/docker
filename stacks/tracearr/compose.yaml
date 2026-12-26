@@ -43,7 +43,7 @@ services:
       POSTGRES_USER: tracearr
       POSTGRES_PASSWORD_FILE: /run/secrets/tracearr-database/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/home/postgres/pgdata/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/database:/home/postgres/pgdata/data
       - /run/cicada/${COMPOSE_PROJECT_NAME}-database:/run/secrets/tracearr-database:ro
     networks:
       - internal
@@ -60,7 +60,7 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/valkey:/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/valkey:/data
     networks:
       - internal
 
@@ -97,7 +97,7 @@ services:
       OIDC_ISSUER_URL: https://sso.zech.co/application/o/tracearr/
       OIDC_PROVIDER_NAME: Authentik
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/backups:/data/backup
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/backups:/data/backup
       - /run/cicada/tracearr-config:/run/secrets/tracearr-config:ro
     networks:
       - proxy

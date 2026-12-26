@@ -28,7 +28,7 @@ services:
       POSTGRES_USER: healthchecks
       POSTGRES_PASSWORD_FILE: /run/secrets/healthchecks/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/postgres:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/postgres:/var/lib/postgresql
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/healthchecks:ro
     networks:
       - internal

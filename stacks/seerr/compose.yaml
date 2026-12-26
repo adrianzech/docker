@@ -32,7 +32,7 @@ services:
       POSTGRES_USER: seerr
       POSTGRES_PASSWORD_FILE: /run/secrets/seerr/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/seerr:ro
     networks:
       - internal
@@ -67,7 +67,7 @@ services:
       DB_USER: seerr
       NODE_ENV: production
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/app/config
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/config:/app/config
       - /run/cicada/seerr-config:/run/secrets/seerr-config:ro
     networks:
       - proxy

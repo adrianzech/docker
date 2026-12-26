@@ -32,7 +32,7 @@ services:
       POSTGRES_USER: wikijs
       POSTGRES_PASSWORD_FILE: /run/secrets/wikijs/DB_PASS
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/wikijs:ro
     networks:
       - internal
@@ -64,7 +64,7 @@ services:
       DB_USER: wikijs
       DB_PASS_FILE: /run/secrets/wikijs/DB_PASS
     volumes:
-      - ../../appdata/${COMPOSE_PROJECT_NAME}/data:/wiki/data
+      - ${APPDATA_PATH:?}/${COMPOSE_PROJECT_NAME}/data:/wiki/data
       - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/wikijs:ro
       - /run/cicada/${COMPOSE_PROJECT_NAME}-bootstrap:/run/secrets/wikijs-bootstrap:ro
     networks:
