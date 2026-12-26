@@ -1,6 +1,9 @@
+x-deploy:
+  servers: [apps-prod]
+
 services:
   bazarr:
-    container_name: bazarr
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: lscr.io/linuxserver/bazarr:1.6.3
     restart: unless-stopped
     healthcheck:
@@ -10,26 +13,26 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.bazarr.rule: "Host(`bazarr.zech.co`)"
-      traefik.http.routers.bazarr.entrypoints: "websecure"
-      traefik.http.routers.bazarr.tls: "true"
-      traefik.http.routers.bazarr-api.rule: "Host(`bazarr.zech.co`) && (Path(`/api`) || PathPrefix(`/api/`))"
-      traefik.http.routers.bazarr-api.entrypoints: "websecure"
-      traefik.http.routers.bazarr-api.tls: "true"
-      traefik.http.routers.bazarr-api.priority: "100"
-      traefik.http.routers.bazarr-api.middlewares: "security-headers@file,compression@file"
-      traefik.http.routers.bazarr-api.service: "bazarr"
-      traefik.http.routers.bazarr.middlewares: "authentik@file,security-headers@file,compression@file"
-      traefik.http.services.bazarr.loadbalancer.server.port: "6767"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-bazarr}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-bazarr}.${DOMAIN:?}`) && (Path(`/api`) || PathPrefix(`/api/`))"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.priority=100"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.service=${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=authentik@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=6767"
     environment:
       TZ: Europe/Vienna
       PUID: 1000
       PGID: 1000
     volumes:
-      - ../../appdata/bazarr/config:/config
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
       - /mnt/tv:/tv
       - /mnt/movies:/movies
     networks:
@@ -37,5 +40,5 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true

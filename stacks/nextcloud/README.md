@@ -30,14 +30,14 @@ Nextcloud and cron read the SMTP username through `zz-cicada-smtp.config.php`. E
 Install the OpenID Connect app and allow the container to connect to the local Authentik instance:
 
 ```bash
-docker compose exec --user www-data nextcloud php occ app:install user_oidc
-docker compose exec --user www-data nextcloud php occ config:system:set allow_local_remote_servers --value=true --type=boolean
+docker exec --user www-data nextcloud-server php occ app:install user_oidc
+docker exec --user www-data nextcloud-server php occ config:system:set allow_local_remote_servers --value=true --type=boolean
 ```
 
 Configure the provider with the client ID and client secret from Authentik:
 
 ```bash
-docker compose exec --user www-data nextcloud \
+docker exec --user www-data nextcloud-server \
   php occ user_oidc:provider Authentik \
   --clientid='client_id' \
   --clientsecret='client_secret' \
@@ -48,7 +48,7 @@ docker compose exec --user www-data nextcloud \
 ### Use OIDC as the default login method
 
 ```bash
-docker compose exec --user www-data nextcloud php occ config:app:set --type=string --value=0 user_oidc allow_multiple_user_backends
+docker exec --user www-data nextcloud-server php occ config:app:set --type=string --value=0 user_oidc allow_multiple_user_backends
 ```
 
 ### Fallback URL

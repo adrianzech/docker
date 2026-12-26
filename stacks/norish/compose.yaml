@@ -3,7 +3,7 @@ x-cicada:
     norish-database: 0
   env_files:
     obscura:
-      local: komodo-env/norish-obscura.env
+      local: komodo-env/${COMPOSE_PROJECT_NAME}-obscura.env
       uid: 1000
       keys: [OBSCURA_CDP_TOKEN]
   filesystems:
@@ -25,9 +25,12 @@ x-cicada:
     MASTER_KEY: { format: base64, bytes: 32 }
     OBSCURA_CDP_TOKEN: { format: hex, bytes: 32 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
-    container_name: norish-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     image: postgres:18.7-alpine
     restart: unless-stopped
     healthcheck:
@@ -41,14 +44,14 @@ services:
       POSTGRES_USER: norish
       POSTGRES_PASSWORD_FILE: /run/secrets/norish-database/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/norish/database:/var/lib/postgresql
-      - /run/cicada/norish-database:/run/secrets/norish-database:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - /run/cicada/${COMPOSE_PROJECT_NAME}-database:/run/secrets/norish-database:ro
     networks:
       - internal
       - database-backup
 
   valkey:
-    container_name: norish-valkey
+    container_name: ${COMPOSE_PROJECT_NAME}-valkey
     image: valkey/valkey:9.2.2-alpine
     restart: unless-stopped
     healthcheck:
@@ -58,12 +61,12 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../../appdata/norish/valkey:/data
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/valkey:/data
     networks:
       - internal
 
   norish:
-    container_name: norish-app
+    container_name: ${COMPOSE_PROJECT_NAME}-app
     image: norishapp/norish:v0.28.0-beta
     restart: unless-stopped
     command: ["node", "--env-file=/run/secrets/norish-config/runtime.env", "--max-semi-space-size=4", "--optimize-for-size", "--import", "/app/compiled-workspace-hooks.mjs", "/app/apps/web/server/index.js"]
@@ -75,20 +78,20 @@ services:
       timeout: 15s
       retries: 3
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.norish.rule: "Host(`norish.zech.co`)"
-      traefik.http.routers.norish.entrypoints: "websecure"
-      traefik.http.routers.norish.tls: "true"
-      traefik.http.routers.norish.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.norish.loadbalancer.server.port: "3000"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-norish}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=3000"
     environment:
       DATABASE_NAME: norish
       DATABASE_USER: norish
       VALKEY_URL: valkey://valkey:6379
       OBSCURA_ENDPOINT: ws://obscura:9222
-      AUTH_URL: https://norish.zech.co
+      AUTH_URL: https://${SUBDOMAIN:-norish}.${DOMAIN:?}
       UPLOADS_DIR: /app/uploads
       DEFAULT_LOCALE: de-informal
       ENABLED_LOCALES: en,de-informal,de-formal
@@ -97,7 +100,7 @@ services:
       OIDC_ISSUER: https://sso.zech.co
       OIDC_WELLKNOWN: https://sso.zech.co/application/o/norish/.well-known/openid-configuration
     volumes:
-      - ../../appdata/norish/uploads:/app/uploads
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/uploads:/app/uploads
       - /run/cicada/norish-config:/run/secrets/norish-config:ro
     networks:
       - proxy
@@ -111,22 +114,22 @@ services:
         condition: service_started
 
   obscura:
-    container_name: norish-obscura
+    container_name: ${COMPOSE_PROJECT_NAME}-obscura
     image: norishapp/obscura:0.2.7-norish.1
     restart: unless-stopped
     env_file:
-      - /run/cicada/komodo-env/norish-obscura.env
+      - /run/cicada/komodo-env/${COMPOSE_PROJECT_NAME}-obscura.env
     networks:
       - internal
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:
     external: true
 
   internal:
-    name: norish-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

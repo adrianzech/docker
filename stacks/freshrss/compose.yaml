@@ -6,9 +6,12 @@ x-cicada:
   generate:
     DATABASE_PASSWORD: { format: base64, bytes: 32 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
-    container_name: freshrss-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     image: postgres:18.7
     restart: unless-stopped
     healthcheck:
@@ -22,14 +25,14 @@ services:
       POSTGRES_USER: freshrss
       POSTGRES_PASSWORD_FILE: /run/secrets/freshrss/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/freshrss/database:/var/lib/postgresql
-      - /run/cicada/freshrss:/run/secrets/freshrss:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/freshrss:ro
     networks:
       - internal
       - database-backup
 
   freshrss:
-    container_name: freshrss
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: linuxserver/freshrss:1.31.1
     restart: unless-stopped
     healthcheck:
@@ -39,20 +42,20 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.freshrss.rule: "Host(`rss.zech.co`)"
-      traefik.http.routers.freshrss.entrypoints: "websecure"
-      traefik.http.routers.freshrss.tls: "true"
-      traefik.http.routers.freshrss.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.freshrss.loadbalancer.server.port: "80"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-rss}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=80"
     environment:
       PUID: "1000"
       PGID: "1000"
       TZ: Europe/Vienna
     volumes:
-      - ../../appdata/freshrss/config:/config
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
     networks:
       - proxy
       - internal
@@ -62,12 +65,12 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:
     external: true
 
   internal:
-    name: freshrss-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

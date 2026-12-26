@@ -23,9 +23,12 @@ x-cicada:
     DATABASE_PASSWORD: { format: hex, bytes: 32 }
     JWT_SECRET: { format: hex, bytes: 32 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
-    container_name: tracearr-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     image: timescale/timescaledb-ha:pg18.4-ts2.29.0
     restart: unless-stopped
     command: postgres -c timescaledb.license=timescale -c timescaledb.max_tuples_decompressed_per_dml_transaction=0 -c max_locks_per_transaction=4096 -c timescaledb.telemetry_level=off
@@ -40,14 +43,14 @@ services:
       POSTGRES_USER: tracearr
       POSTGRES_PASSWORD_FILE: /run/secrets/tracearr-database/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/tracearr/database:/home/postgres/pgdata/data
-      - /run/cicada/tracearr-database:/run/secrets/tracearr-database:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/home/postgres/pgdata/data
+      - /run/cicada/${COMPOSE_PROJECT_NAME}-database:/run/secrets/tracearr-database:ro
     networks:
       - internal
       - database-backup
 
   valkey:
-    container_name: tracearr-valkey
+    container_name: ${COMPOSE_PROJECT_NAME}-valkey
     image: valkey/valkey:9.2.2-alpine
     restart: unless-stopped
     healthcheck:
@@ -57,12 +60,12 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../../appdata/tracearr/valkey:/data
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/valkey:/data
     networks:
       - internal
 
   tracearr:
-    container_name: tracearr-app
+    container_name: ${COMPOSE_PROJECT_NAME}-app
     image: ghcr.io/connorgallopo/tracearr:3.4.0
     restart: unless-stopped
     command: ["node", "--env-file=/run/secrets/tracearr-config/runtime.env", "apps/server/dist/index.js"]
@@ -73,14 +76,14 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.tracearr.rule: "Host(`tracearr.zech.co`)"
-      traefik.http.routers.tracearr.entrypoints: "websecure"
-      traefik.http.routers.tracearr.tls: "true"
-      traefik.http.routers.tracearr.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.tracearr.loadbalancer.server.port: "3000"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-tracearr}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=3000"
     environment:
       DATABASE_NAME: tracearr
       DATABASE_USER: tracearr
@@ -89,12 +92,12 @@ services:
       COOKIE_SECRET_FILE: /run/secrets/tracearr-config/COOKIE_SECRET
       REDIS_URL: redis://valkey:6379
       TZ: Europe/Vienna
-      CORS_ORIGIN: https://tracearr.zech.co
+      CORS_ORIGIN: https://${SUBDOMAIN:-tracearr}.${DOMAIN:?}
       TRUST_PROXY: "true"
       OIDC_ISSUER_URL: https://sso.zech.co/application/o/tracearr/
       OIDC_PROVIDER_NAME: Authentik
     volumes:
-      - ../../appdata/tracearr/backups:/data/backup
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/backups:/data/backup
       - /run/cicada/tracearr-config:/run/secrets/tracearr-config:ro
     networks:
       - proxy
@@ -107,12 +110,12 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:
     external: true
 
   internal:
-    name: tracearr-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

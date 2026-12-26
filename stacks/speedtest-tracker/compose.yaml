@@ -7,9 +7,12 @@ x-cicada:
     APP_KEY: { format: base64, bytes: 32, prefix: "base64:" }
     DATABASE_PASSWORD: { format: base64, bytes: 32 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
-    container_name: speedtest-tracker-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     image: postgres:18.7-alpine
     restart: unless-stopped
     healthcheck:
@@ -23,14 +26,14 @@ services:
       POSTGRES_USER: speedtest_tracker
       POSTGRES_PASSWORD_FILE: /run/secrets/speedtest-tracker/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/speedtest-tracker/database:/var/lib/postgresql
-      - /run/cicada/speedtest-tracker:/run/secrets/speedtest-tracker:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/speedtest-tracker:ro
     networks:
       - internal
       - database-backup
 
   speedtest-tracker:
-    container_name: speedtest-tracker
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: lscr.io/linuxserver/speedtest-tracker:1.16.0
     restart: unless-stopped
     healthcheck:
@@ -40,14 +43,14 @@ services:
       timeout: 10s
       retries: 3
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.speedtest-tracker.rule: "Host(`speedtest.zech.co`)"
-      traefik.http.routers.speedtest-tracker.entrypoints: "websecure"
-      traefik.http.routers.speedtest-tracker.tls: "true"
-      traefik.http.routers.speedtest-tracker.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.speedtest-tracker.loadbalancer.server.port: "80"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-speedtest}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=80"
     environment:
       DB_CONNECTION: pgsql
       DB_HOST: database
@@ -59,8 +62,8 @@ services:
       PGID: "1000"
       APP_TIMEZONE: Europe/vienna
       FILE__APP_KEY: /run/secrets/speedtest-tracker/APP_KEY
-      APP_URL: https://speedtest.zech.co
-      ASSET_URL: https://speedtest.zech.co
+      APP_URL: https://${SUBDOMAIN:-speedtest}.${DOMAIN:?}
+      ASSET_URL: https://${SUBDOMAIN:-speedtest}.${DOMAIN:?}
       SPEEDTEST_SCHEDULE: "0 */6 * * *"
       MAIL_MAILER: smtp
       FILE__MAIL_HOST: /run/secrets/speedtest-tracker/MAIL_HOST
@@ -70,8 +73,8 @@ services:
       MAIL_FROM_ADDRESS: speedtest@zech.co
       MAIL_FROM_NAME: Speedtest Tracker
     volumes:
-      - ../../appdata/speedtest-tracker/config:/config
-      - /run/cicada/speedtest-tracker:/run/secrets/speedtest-tracker:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/speedtest-tracker:ro
     networks:
       - proxy
       - internal
@@ -81,12 +84,12 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:
     external: true
 
   internal:
-    name: speedtest-tracker-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

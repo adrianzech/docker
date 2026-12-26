@@ -7,6 +7,9 @@ x-cicada:
     DATABASE_PASSWORD: { format: base64, bytes: 32 }
     PAPERLESS_SECRET_KEY: { format: base64, bytes: 64 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
     container_name: paperless-database
@@ -49,22 +52,22 @@ services:
     image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
     restart: unless-stopped
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.paperless.rule: "Host(`paperless.zech.co`)"
-      traefik.http.routers.paperless.entrypoints: "websecure"
-      traefik.http.routers.paperless.tls: "true"
-      traefik.http.routers.paperless.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.paperless.loadbalancer.server.port: "8000"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-paperless}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=8000"
     environment:
       PAPERLESS_DBHOST: database
       PAPERLESS_DBNAME: paperless
       PAPERLESS_DBUSER: paperless
       PAPERLESS_DBPASS_FILE: /run/secrets/paperless/DATABASE_PASSWORD
       PAPERLESS_REDIS: redis://valkey:6379
-      PAPERLESS_URL: https://paperless.zech.co
-      PAPERLESS_ALLOWED_HOSTS: https://paperless.zech.co,paperless-webserver
+      PAPERLESS_URL: https://${SUBDOMAIN:-paperless}.${DOMAIN:?}
+      PAPERLESS_ALLOWED_HOSTS: https://${SUBDOMAIN:-paperless}.${DOMAIN:?},paperless-webserver
       USERMAP_UID: "1000"
       USERMAP_GID: "1000"
       PAPERLESS_ENABLE_HTTP_REMOTE_USER: "TRUE"
@@ -123,7 +126,7 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:

@@ -1,6 +1,9 @@
+x-deploy:
+  servers: [apps-prod]
+
 services:
   databasus:
-    container_name: databasus
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: databasus/databasus:v3.86.0
     restart: unless-stopped
     healthcheck:
@@ -10,23 +13,23 @@ services:
       timeout: 5s
       retries: 3
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.databasus.rule: "Host(`databasus.zech.co`)"
-      traefik.http.routers.databasus.entrypoints: "websecure"
-      traefik.http.routers.databasus.tls: "true"
-      traefik.http.routers.databasus.middlewares: "internal-only@file,security-headers@file,compression@file"
-      traefik.http.services.databasus.loadbalancer.server.port: "4005"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-databasus}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=internal-only@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=4005"
     volumes:
-      - ../../appdata/databasus:/databasus-data
+      - ../../appdata/${COMPOSE_PROJECT_NAME}:/databasus-data
     networks:
       - proxy
       - database-backup
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:

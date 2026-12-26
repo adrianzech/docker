@@ -2,15 +2,18 @@ x-cicada:
   mounts: {}
   env_files:
     free-games-claimer:
-      local: free-games-claimer-runtime/runtime.env
+      local: ${COMPOSE_PROJECT_NAME}-runtime/runtime.env
       container_file: /fgc/.env
       auto_load: true
       uid: 0
       keys: [EG_EMAIL, EG_PASSWORD, EG_OTP_KEY, UBI_EMAIL, UBI_PASSWORD, UBI_OTP_KEY, STEAM_USERNAME, STEAM_PASSWORD, GOG_EMAIL, GOG_PASSWORD, GOG_OTP_KEY, PG_EMAIL, PG_PASSWORD, PG_OTP_KEY, NOTIFY]
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   free-games-claimer:
-    container_name: free-games-claimer
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: ghcr.io/p-adamiec/free-games-claimer-remaster:v1.18
     restart: unless-stopped
     healthcheck:
@@ -20,16 +23,16 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.free-games-claimer.rule: "Host(`fgc.zech.co`)"
-      traefik.http.routers.free-games-claimer.entrypoints: "websecure"
-      traefik.http.routers.free-games-claimer.tls: "true"
-      traefik.http.routers.free-games-claimer.middlewares: "authentik@file,security-headers@file,compression@file"
-      traefik.http.services.free-games-claimer.loadbalancer.server.port: "7080"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-fgc}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=authentik@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=7080"
     environment:
-      VNC_URL: https://fgc.zech.co
+      VNC_URL: https://${SUBDOMAIN:-fgc}.${DOMAIN:?}
       SCHEDULER_HOURS: '0'
       SCHEDULER_TIMEZONE: Europe/Vienna
       SCHEDULER_FIXED_TIMES: '19:00'
@@ -47,9 +50,9 @@ services:
       NOTIFY_UPDATES: 'false'
       NOTIFY_LOGIN_REQUEST: 'true'
     volumes:
-      - ../../appdata/free-games-claimer-remaster/data:/fgc/data
+      - ../../appdata/${COMPOSE_PROJECT_NAME}-remaster/data:/fgc/data
       - type: bind
-        source: /run/cicada/free-games-claimer-runtime/runtime.env
+        source: /run/cicada/${COMPOSE_PROJECT_NAME}-runtime/runtime.env
         target: /fgc/.env
         read_only: true
         bind:
@@ -59,5 +62,5 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true

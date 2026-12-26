@@ -1,6 +1,9 @@
+x-deploy:
+  servers: [apps-prod, apps-dev]
+
 services:
   webdav:
-    container_name: webdav
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: rclone/rclone:1.76.1
     restart: unless-stopped
     command:
@@ -18,18 +21,18 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.webdav.rule: "Host(`webdav.zech.co`)"
-      traefik.http.routers.webdav.entrypoints: "websecure"
-      traefik.http.routers.webdav.tls: "true"
-      traefik.http.routers.webdav.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.webdav.loadbalancer.server.port: "8080"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-webdav}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=8080"
     volumes:
-      - ../../appdata/webdav/data:/data
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/data:/data
       - type: bind
-        source: ../../appdata/webdav/htpasswd
+        source: ../../appdata/${COMPOSE_PROJECT_NAME}/htpasswd
         target: /run/webdav/htpasswd
         read_only: true
         bind:
@@ -39,5 +42,5 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true

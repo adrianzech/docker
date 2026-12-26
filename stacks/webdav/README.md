@@ -14,8 +14,8 @@ utility must be installed. Enter the WebDAV password when prompted.
 sudo install -d -m 0700 -o 1009 -g 1009 /opt/docker/appdata/webdav/data /opt/docker/appdata/webdav/data/floccus
 sudo sh -c 'umask 077; test ! -e "$1" && htpasswd -cB "$1" floccus' sh /opt/docker/appdata/webdav/htpasswd
 sudo chown 1009:1009 /opt/docker/appdata/webdav/htpasswd
-docker compose --env-file /dev/null config
-docker compose --env-file /dev/null up -d
+docker compose --env-file /run/cicada/komodo-env/server.env config
+docker compose --env-file /run/cicada/komodo-env/server.env up -d
 ```
 
 ## floccus

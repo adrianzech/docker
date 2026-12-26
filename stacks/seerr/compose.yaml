@@ -13,9 +13,12 @@ x-cicada:
   generate:
     DATABASE_PASSWORD: { format: base64, bytes: 32 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
-    container_name: seerr-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     image: postgres:18.7-alpine
     restart: unless-stopped
     healthcheck:
@@ -29,14 +32,14 @@ services:
       POSTGRES_USER: seerr
       POSTGRES_PASSWORD_FILE: /run/secrets/seerr/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/seerr/database:/var/lib/postgresql
-      - /run/cicada/seerr:/run/secrets/seerr:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/seerr:ro
     networks:
       - internal
       - database-backup
 
   seerr:
-    container_name: seerr
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: ghcr.io/seerr-team/seerr:preview-new-oidc
     restart: unless-stopped
     command: ["node", "--env-file=/run/secrets/seerr-config/runtime.env", "dist/index.js"]
@@ -47,14 +50,14 @@ services:
       timeout: 3s
       retries: 3
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.seerr.rule: "Host(`seerr.zech.co`)"
-      traefik.http.routers.seerr.entrypoints: "websecure"
-      traefik.http.routers.seerr.tls: "true"
-      traefik.http.routers.seerr.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.seerr.loadbalancer.server.port: "5055"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-seerr}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=5055"
     environment:
       TZ: Europe/Vienna
       DB_TYPE: postgres
@@ -64,7 +67,7 @@ services:
       DB_USER: seerr
       NODE_ENV: production
     volumes:
-      - ../../appdata/seerr/config:/app/config
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/app/config
       - /run/cicada/seerr-config:/run/secrets/seerr-config:ro
     networks:
       - proxy
@@ -72,12 +75,12 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:
     external: true
 
   internal:
-    name: seerr-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

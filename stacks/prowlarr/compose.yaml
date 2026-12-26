@@ -1,6 +1,9 @@
+x-deploy:
+  servers: [apps-prod]
+
 services:
   prowlarr:
-    container_name: prowlarr
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: lscr.io/linuxserver/prowlarr:3.2.1
     restart: unless-stopped
     healthcheck:
@@ -10,30 +13,30 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.prowlarr.rule: "Host(`prowlarr.zech.co`)"
-      traefik.http.routers.prowlarr.entrypoints: "websecure"
-      traefik.http.routers.prowlarr.tls: "true"
-      traefik.http.routers.prowlarr-api.rule: "Host(`prowlarr.zech.co`) && (Path(`/api`) || PathPrefix(`/api/`))"
-      traefik.http.routers.prowlarr-api.entrypoints: "websecure"
-      traefik.http.routers.prowlarr-api.tls: "true"
-      traefik.http.routers.prowlarr-api.priority: "100"
-      traefik.http.routers.prowlarr-api.middlewares: "security-headers@file,compression@file"
-      traefik.http.routers.prowlarr-api.service: "prowlarr"
-      traefik.http.routers.prowlarr.middlewares: "authentik@file,security-headers@file,compression@file"
-      traefik.http.services.prowlarr.loadbalancer.server.port: "9696"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-prowlarr}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-prowlarr}.${DOMAIN:?}`) && (Path(`/api`) || PathPrefix(`/api/`))"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.priority=100"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.service=${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=authentik@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=9696"
     environment:
       TZ: Europe/Vienna
       PUID: 1000
       PGID: 1000
     volumes:
-      - ../../appdata/prowlarr/config:/config
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
     networks:
       - proxy
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true

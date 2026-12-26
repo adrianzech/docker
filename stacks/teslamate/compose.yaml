@@ -17,9 +17,12 @@ x-cicada:
     DATABASE_PASSWORD: { format: base64, bytes: 32 }
     ENCRYPTION_KEY: { format: hex, bytes: 32 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
-    container_name: teslamate-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     image: postgres:18.7
     restart: unless-stopped
     healthcheck:
@@ -33,26 +36,26 @@ services:
       POSTGRES_USER: teslamate
       POSTGRES_PASSWORD_FILE: /run/secrets/teslamate-database/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/teslamate/database:/var/lib/postgresql
-      - /run/cicada/teslamate-database:/run/secrets/teslamate-database:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - /run/cicada/${COMPOSE_PROJECT_NAME}-database:/run/secrets/teslamate-database:ro
     networks:
       - internal
       - database-backup
 
   teslamate:
-    container_name: teslamate-app
+    container_name: ${COMPOSE_PROJECT_NAME}-app
     image: teslamate/teslamate:4.6.0
     restart: unless-stopped
     command: ["bin/teslamate", "start"]
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.teslamate.rule: "Host(`teslamate.zech.co`)"
-      traefik.http.routers.teslamate.entrypoints: "websecure"
-      traefik.http.routers.teslamate.tls: "true"
-      traefik.http.routers.teslamate.middlewares: "authentik@file,security-headers@file,compression@file"
-      traefik.http.services.teslamate.loadbalancer.server.port: "4000"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-teslamate}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=authentik@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=4000"
     environment:
       DATABASE_HOST: database
       DATABASE_NAME: teslamate
@@ -60,14 +63,14 @@ services:
       RELEASE_VSN: "4.6.0"
       MQTT_HOST: mosquitto
       MQTT_HOME_ASSISTANT_DISCOVERY: "true"
-      MQTT_HOME_ASSISTANT_DISCOVERY_URL: https://teslamate.zech.co/
+      MQTT_HOME_ASSISTANT_DISCOVERY_URL: https://${SUBDOMAIN:-teslamate}.${DOMAIN:?}/
       MQTT_HOME_ASSISTANT_DISCOVERY_PREFIX: homeassistant
     configs:
       - source: teslamate-config
         target: /opt/app/releases/4.6.0/env.sh
     volumes:
-      - ../../appdata/teslamate/import:/opt/app/import
-      - /run/cicada/teslamate:/run/secrets/teslamate:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/import:/opt/app/import
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/teslamate:ro
     networks:
       - proxy
       - internal
@@ -78,24 +81,24 @@ services:
         condition: service_started
 
   grafana:
-    container_name: teslamate-grafana
+    container_name: ${COMPOSE_PROJECT_NAME}-grafana
     image: teslamate/grafana:4.6.0
     restart: unless-stopped
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.teslamate-grafana.rule: "Host(`teslamate-grafana.zech.co`)"
-      traefik.http.routers.teslamate-grafana.entrypoints: "websecure"
-      traefik.http.routers.teslamate-grafana.tls: "true"
-      traefik.http.routers.teslamate-grafana.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.teslamate-grafana.loadbalancer.server.port: "3000"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-grafana-${SERVER_SUFFIX:?}.rule=Host(`${GRAFANA_SUBDOMAIN:-teslamate-grafana}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-grafana-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-grafana-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-grafana-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-grafana-${SERVER_SUFFIX:?}.loadbalancer.server.port=3000"
     environment:
       DATABASE_HOST: database
       DATABASE_NAME: teslamate
       DATABASE_USER: teslamate
       GF_TESLAMATE_DATABASE_PASS__FILE: /run/secrets/teslamate-grafana/DATABASE_PASSWORD
-      GF_SERVER_ROOT_URL: https://teslamate-grafana.zech.co
+      GF_SERVER_ROOT_URL: https://${GRAFANA_SUBDOMAIN:-teslamate-grafana}.${DOMAIN:?}
       GF_AUTH_BASIC_ENABLED: "false"
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
@@ -116,8 +119,8 @@ services:
       - source: grafana-config
         target: /etc/grafana/provisioning/datasources/datasource.yml
     volumes:
-      - ../../appdata/teslamate/grafana:/var/lib/grafana
-      - /run/cicada/teslamate-grafana:/run/secrets/teslamate-grafana:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/grafana:/var/lib/grafana
+      - /run/cicada/${COMPOSE_PROJECT_NAME}-grafana:/run/secrets/teslamate-grafana:ro
     networks:
       - proxy
       - internal
@@ -126,7 +129,7 @@ services:
         condition: service_healthy
 
   mosquitto:
-    container_name: teslamate-mosquitto
+    container_name: ${COMPOSE_PROJECT_NAME}-mosquitto
     image: eclipse-mosquitto:2.0.23
     restart: unless-stopped
     command: mosquitto -c /mosquitto-no-auth.conf
@@ -137,8 +140,8 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../../appdata/teslamate/mosquitto/config:/mosquitto/config
-      - ../../appdata/teslamate/mosquitto/data:/mosquitto/data
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/mosquitto/config:/mosquitto/config
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/mosquitto/data:/mosquitto/data
     networks:
       - internal
 
@@ -151,12 +154,12 @@ configs:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:
     external: true
 
   internal:
-    name: teslamate-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

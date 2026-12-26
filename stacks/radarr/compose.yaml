@@ -1,6 +1,9 @@
+x-deploy:
+  servers: [apps-prod]
+
 services:
   radarr:
-    container_name: radarr
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: lscr.io/linuxserver/radarr:7.1.2
     restart: unless-stopped
     healthcheck:
@@ -10,26 +13,26 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.radarr.rule: "Host(`radarr.zech.co`)"
-      traefik.http.routers.radarr.entrypoints: "websecure"
-      traefik.http.routers.radarr.tls: "true"
-      traefik.http.routers.radarr-api.rule: "Host(`radarr.zech.co`) && (Path(`/api`) || PathPrefix(`/api/`))"
-      traefik.http.routers.radarr-api.entrypoints: "websecure"
-      traefik.http.routers.radarr-api.tls: "true"
-      traefik.http.routers.radarr-api.priority: "100"
-      traefik.http.routers.radarr-api.middlewares: "security-headers@file,compression@file"
-      traefik.http.routers.radarr-api.service: "radarr"
-      traefik.http.routers.radarr.middlewares: "authentik@file,security-headers@file,compression@file"
-      traefik.http.services.radarr.loadbalancer.server.port: "7878"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-radarr}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-radarr}.${DOMAIN:?}`) && (Path(`/api`) || PathPrefix(`/api/`))"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.priority=100"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.service=${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=authentik@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=7878"
     environment:
       TZ: Europe/Vienna
       PUID: 1000
       PGID: 1000
     volumes:
-      - ../../appdata/radarr/config:/config
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
       - /mnt/movies:/movies
       - /mnt/downloads:/downloads
     networks:
@@ -37,5 +40,5 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true

@@ -1,6 +1,9 @@
+x-deploy:
+  servers: [apps-prod]
+
 services:
   beszel:
-    container_name: beszel
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: henrygd/beszel:0.21.2
     restart: unless-stopped
     healthcheck:
@@ -10,22 +13,22 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.beszel.rule: "Host(`beszel.zech.co`)"
-      traefik.http.routers.beszel.entrypoints: "websecure"
-      traefik.http.routers.beszel.tls: "true"
-      traefik.http.routers.beszel.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.beszel.loadbalancer.server.port: "8090"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-beszel}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=8090"
     environment:
       DISABLE_PASSWORD_AUTH: true
     volumes:
-      - ../../appdata/beszel:/beszel_data
+      - ../../appdata/${COMPOSE_PROJECT_NAME}:/beszel_data
     networks:
       - proxy
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true

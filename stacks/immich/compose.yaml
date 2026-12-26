@@ -6,6 +6,9 @@ x-cicada:
   generate:
     DATABASE_PASSWORD: { format: base64, bytes: 32 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
     container_name: immich-database
@@ -50,14 +53,14 @@ services:
     image: ghcr.io/immich-app/immich-server:v4.0.1
     restart: unless-stopped
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.immich.rule: "Host(`photos.zech.co`)"
-      traefik.http.routers.immich.entrypoints: "websecure"
-      traefik.http.routers.immich.tls: "true"
-      traefik.http.routers.immich.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.immich.loadbalancer.server.port: "2283"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-photos}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=2283"
     environment:
       TZ: Europe/Vienna
       DB_HOSTNAME: database
@@ -91,7 +94,7 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:

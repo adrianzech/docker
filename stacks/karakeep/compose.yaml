@@ -16,9 +16,12 @@ x-cicada:
     MEILI_MASTER_KEY: { format: alnum, length: 48 }
     NEXTAUTH_SECRET: { format: base64, bytes: 36 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   meilisearch:
-    container_name: karakeep-meilisearch
+    container_name: ${COMPOSE_PROJECT_NAME}-meilisearch
     image: getmeili/meilisearch:v1.60.2
     restart: unless-stopped
     command: ["/bin/meilisearch", "--config-file-path", "/run/secrets/karakeep-search/config.toml"]
@@ -34,13 +37,13 @@ services:
       MEILI_NO_ANALYTICS: 'true'
       MEILI_UPGRADE_DB: 'true'
     volumes:
-      - ../../appdata/karakeep/meilisearch:/meili_data
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/meilisearch:/meili_data
       - /run/cicada/karakeep-search:/run/secrets/karakeep-search:ro
     networks:
       - internal
 
   karakeep:
-    container_name: karakeep
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: ghcr.io/karakeep-app/karakeep:0.36.0
     restart: unless-stopped
     entrypoint: ["/command/s6-envdir", "-fnL", "/run/secrets/karakeep", "/init"]
@@ -51,17 +54,17 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.karakeep.rule: "Host(`karakeep.zech.co`)"
-      traefik.http.routers.karakeep.entrypoints: "websecure"
-      traefik.http.routers.karakeep.tls: "true"
-      traefik.http.routers.karakeep.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.karakeep.loadbalancer.server.port: "3000"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-karakeep}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=3000"
     environment:
       DATA_DIR: /data
-      NEXTAUTH_URL: https://karakeep.zech.co
+      NEXTAUTH_URL: https://${SUBDOMAIN:-karakeep}.${DOMAIN:?}
       MEILI_NO_ANALYTICS: 'true'
       MEILI_UPGRADE_DB: 'true'
       DISABLE_SIGNUPS: 'false'
@@ -77,8 +80,8 @@ services:
       MEILI_ADDR: http://meilisearch:7700
       BROWSER_WEB_URL: http://chrome:9222
     volumes:
-      - ../../appdata/karakeep/data:/data
-      - /run/cicada/karakeep:/run/secrets/karakeep:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/data:/data
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/karakeep:ro
     networks:
       - proxy
       - internal
@@ -87,7 +90,7 @@ services:
         condition: service_healthy
 
   chrome:
-    container_name: karakeep-chrome
+    container_name: ${COMPOSE_PROJECT_NAME}-chrome
     image: ghcr.io/karakeep-app/karakeep-chrome:159.0.8154.112-r1
     restart: unless-stopped
     init: true
@@ -102,9 +105,9 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   internal:
-    name: karakeep-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

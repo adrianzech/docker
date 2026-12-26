@@ -1,6 +1,9 @@
+x-deploy:
+  servers: [apps-prod]
+
 services:
   sabnzbd:
-    container_name: sabnzbd
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: lscr.io/linuxserver/sabnzbd:5.2.0
     restart: unless-stopped
     healthcheck:
@@ -10,31 +13,31 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.sabnzbd.rule: "Host(`sabnzbd.zech.co`)"
-      traefik.http.routers.sabnzbd.entrypoints: "websecure"
-      traefik.http.routers.sabnzbd.tls: "true"
-      traefik.http.routers.sabnzbd-api.rule: "Host(`sabnzbd.zech.co`) && (Path(`/api`) || PathPrefix(`/api/`))"
-      traefik.http.routers.sabnzbd-api.entrypoints: "websecure"
-      traefik.http.routers.sabnzbd-api.tls: "true"
-      traefik.http.routers.sabnzbd-api.priority: "100"
-      traefik.http.routers.sabnzbd-api.middlewares: "security-headers@file,compression@file"
-      traefik.http.routers.sabnzbd-api.service: "sabnzbd"
-      traefik.http.routers.sabnzbd.middlewares: "authentik@file,security-headers@file,compression@file"
-      traefik.http.services.sabnzbd.loadbalancer.server.port: "8080"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-sabnzbd}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-sabnzbd}.${DOMAIN:?}`) && (Path(`/api`) || PathPrefix(`/api/`))"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.priority=100"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.service=${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=authentik@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=8080"
     environment:
       TZ: Europe/Vienna
       PUID: 1000
       PGID: 1000
     volumes:
-      - ../../appdata/sabnzbd/config:/config
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
       - /mnt/downloads:/downloads
     networks:
       - proxy
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true

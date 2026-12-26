@@ -9,9 +9,12 @@ x-cicada:
     DATABASE_PASSWORD: { format: base64, bytes: 32 }
     SECRET_KEY: { format: base64, bytes: 64 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
-    container_name: healthchecks-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     image: postgres:18.7-alpine
     restart: unless-stopped
     healthcheck:
@@ -25,25 +28,25 @@ services:
       POSTGRES_USER: healthchecks
       POSTGRES_PASSWORD_FILE: /run/secrets/healthchecks/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/healthchecks/postgres:/var/lib/postgresql
-      - /run/cicada/healthchecks:/run/secrets/healthchecks:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/postgres:/var/lib/postgresql
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/healthchecks:ro
     networks:
       - internal
       - database-backup
 
   healthchecks:
-    container_name: healthchecks
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: healthchecks/healthchecks:v5.1
     restart: unless-stopped
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.healthchecks.rule: "Host(`healthchecks.zech.co`)"
-      traefik.http.routers.healthchecks.entrypoints: "websecure"
-      traefik.http.routers.healthchecks.tls: "true"
-      traefik.http.routers.healthchecks.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.healthchecks.loadbalancer.server.port: "8000"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-healthchecks}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=8000"
     environment:
       DB: postgres
       DB_HOST: database
@@ -53,8 +56,8 @@ services:
       DB_PASSWORD_FILE: /run/secrets/healthchecks/DATABASE_PASSWORD
       DEBUG: "False"
       SECRET_KEY_FILE: /run/secrets/healthchecks/SECRET_KEY
-      ALLOWED_HOSTS: healthchecks.zech.co,healthchecks
-      SITE_ROOT: https://healthchecks.zech.co
+      ALLOWED_HOSTS: ${SUBDOMAIN:-healthchecks}.${DOMAIN:?},${COMPOSE_PROJECT_NAME}
+      SITE_ROOT: https://${SUBDOMAIN:-healthchecks}.${DOMAIN:?}
       SITE_LOGO_URL: https://cdn.jsdelivr.net/gh/selfhst/icons@main/png/healthchecks.png
       REGISTRATION_OPEN: "False"
       DEFAULT_FROM_EMAIL: healthchecks@zech.co
@@ -70,7 +73,7 @@ services:
       PUSHOVER_SUBSCRIPTION_URL_FILE: /run/secrets/healthchecks/PUSHOVER_SUBSCRIPTION_URL
     volumes:
       - ./local_settings.py:/opt/healthchecks/hc/local_settings.py:ro
-      - /run/cicada/healthchecks:/run/secrets/healthchecks:ro
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/healthchecks:ro
     networks:
       - proxy
       - internal
@@ -80,12 +83,12 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:
     external: true
 
   internal:
-    name: healthchecks-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

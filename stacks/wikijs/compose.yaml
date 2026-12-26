@@ -2,7 +2,7 @@ x-cicada:
   uid: 1000
   env_files:
     wiki:
-      local: wikijs-bootstrap/admin.env
+      local: ${COMPOSE_PROJECT_NAME}-bootstrap/admin.env
       container_file: /run/secrets/wikijs-bootstrap/admin.env
       uid: 1000
       keys: [ADMIN_EMAIL, ADMIN_PASS]
@@ -13,9 +13,12 @@ x-cicada:
     ADMIN_PASS: { format: hex, bytes: 32 }
     DB_PASS: { format: hex, bytes: 32 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
-    container_name: wikijs-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     image: postgres:18.7-alpine
     restart: unless-stopped
     healthcheck:
@@ -29,14 +32,14 @@ services:
       POSTGRES_USER: wikijs
       POSTGRES_PASSWORD_FILE: /run/secrets/wikijs/DB_PASS
     volumes:
-      - ../../appdata/wikijs/database:/var/lib/postgresql
-      - /run/cicada/wikijs:/run/secrets/wikijs:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/wikijs:ro
     networks:
       - internal
       - database-backup
 
   wiki:
-    container_name: wikijs-wiki
+    container_name: ${COMPOSE_PROJECT_NAME}-wiki
     image: ghcr.io/requarks/wiki:3.12.0
     restart: unless-stopped
     command: ["node", "--env-file=/run/secrets/wikijs-bootstrap/admin.env", "--no-experimental-webstorage", "backend"]
@@ -47,23 +50,23 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.wikijs.rule: "Host(`wiki.zech.co`)"
-      traefik.http.routers.wikijs.entrypoints: "websecure"
-      traefik.http.routers.wikijs.tls: "true"
-      traefik.http.routers.wikijs.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.wikijs.loadbalancer.server.port: "3000"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-wiki}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=3000"
     environment:
-      DB_HOST: wikijs-database
+      DB_HOST: ${COMPOSE_PROJECT_NAME}-database
       DB_NAME: wikijs
       DB_USER: wikijs
       DB_PASS_FILE: /run/secrets/wikijs/DB_PASS
     volumes:
-      - ../../appdata/wikijs/data:/wiki/data
-      - /run/cicada/wikijs:/run/secrets/wikijs:ro
-      - /run/cicada/wikijs-bootstrap:/run/secrets/wikijs-bootstrap:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/data:/wiki/data
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/wikijs:ro
+      - /run/cicada/${COMPOSE_PROJECT_NAME}-bootstrap:/run/secrets/wikijs-bootstrap:ro
     networks:
       - proxy
       - internal
@@ -73,12 +76,12 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:
     external: true
 
   internal:
-    name: wikijs-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

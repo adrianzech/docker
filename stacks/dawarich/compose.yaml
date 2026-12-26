@@ -2,7 +2,7 @@ x-cicada:
   uid: 0
   env_files:
     app:
-      local: dawarich-runtime/runtime.env
+      local: ${COMPOSE_PROJECT_NAME}-runtime/runtime.env
       container_file: /run/secrets/dawarich-runtime/runtime.env
       uid: 0
       keys: [DATABASE_PASSWORD, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, SECRET_KEY_BASE, SMTP_PASSWORD, SMTP_SERVER, SMTP_USERNAME]
@@ -13,9 +13,12 @@ x-cicada:
     DATABASE_PASSWORD: { format: base64, bytes: 32 }
     SECRET_KEY_BASE: { format: hex, bytes: 64 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
-    container_name: dawarich-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     image: postgis/postgis:17-3.6-alpine
     restart: unless-stopped
     healthcheck:
@@ -29,14 +32,14 @@ services:
       POSTGRES_USER: dawarich
       POSTGRES_PASSWORD_FILE: /run/secrets/dawarich/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/dawarich/database:/var/lib/postgresql/data
-      - /run/cicada/dawarich:/run/secrets/dawarich:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/database:/var/lib/postgresql/data
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/dawarich:ro
     networks:
       - internal
       - database-backup
 
   valkey:
-    container_name: dawarich-valkey
+    container_name: ${COMPOSE_PROJECT_NAME}-valkey
     image: valkey/valkey:9.2.2-alpine
     restart: unless-stopped
     healthcheck:
@@ -46,12 +49,12 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - ../../appdata/dawarich/valkey:/data
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/valkey:/data
     networks:
       - internal
 
   app:
-    container_name: dawarich-app
+    container_name: ${COMPOSE_PROJECT_NAME}-app
     image: freikin/dawarich:1.26.4
     restart: unless-stopped
     command: ["bin/rails", "server", "-p", "3000", "-b", "::"]
@@ -64,14 +67,14 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.dawarich.rule: "Host(`dawarich.zech.co`)"
-      traefik.http.routers.dawarich.entrypoints: "websecure"
-      traefik.http.routers.dawarich.tls: "true"
-      traefik.http.routers.dawarich.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.dawarich.loadbalancer.server.port: "3000"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-dawarich}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=3000"
     environment:
       SIDEKIQ_EMBEDDED: "true"
       WEB_CONCURRENCY: "0"
@@ -82,13 +85,13 @@ services:
       DATABASE_NAME: dawarich
       DATABASE_USER: dawarich
       RAILS_ENV: production
-      APPLICATION_HOSTS: dawarich.zech.co
+      APPLICATION_HOSTS: ${SUBDOMAIN:-dawarich}.${DOMAIN:?}
       APPLICATION_PROTOCOL: https
       TIME_ZONE: Europe/Vienna
       SELF_HOSTED: "true"
       STORE_GEODATA: "true"
       BACKGROUND_PROCESSING_CONCURRENCY: "3"
-      DOMAIN: dawarich.zech.co
+      DOMAIN: ${SUBDOMAIN:-dawarich}.${DOMAIN:?}
       SMTP_PORT: "587"
       SMTP_DOMAIN: zech.co
       SMTP_FROM: dawarich@zech.co
@@ -97,16 +100,16 @@ services:
       SMTP_OPEN_TIMEOUT: "5"
       SMTP_READ_TIMEOUT: "5"
       OIDC_ISSUER: https://sso.zech.co/application/o/dawarich/
-      OIDC_REDIRECT_URI: https://dawarich.zech.co/users/auth/openid_connect/callback
+      OIDC_REDIRECT_URI: https://${SUBDOMAIN:-dawarich}.${DOMAIN:?}/users/auth/openid_connect/callback
       OIDC_PROVIDER_NAME: Authentik
       OIDC_AUTO_REGISTER: "true"
       ALLOW_EMAIL_PASSWORD_REGISTRATION: "false"
       ALLOW_EMAIL_PASSWORD_LOGIN: "false"
     volumes:
-      - ../../appdata/dawarich/public:/var/app/public
-      - ../../appdata/dawarich/watched:/var/app/tmp/imports/watched
-      - ../../appdata/dawarich/storage:/var/app/storage
-      - /run/cicada/dawarich-runtime:/run/secrets/dawarich-runtime:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/public:/var/app/public
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/watched:/var/app/tmp/imports/watched
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/storage:/var/app/storage
+      - /run/cicada/${COMPOSE_PROJECT_NAME}-runtime:/run/secrets/dawarich-runtime:ro
     networks:
       - proxy
       - internal
@@ -118,12 +121,12 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:
     external: true
 
   internal:
-    name: dawarich-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

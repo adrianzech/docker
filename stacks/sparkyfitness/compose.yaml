@@ -11,9 +11,12 @@ x-cicada:
     SPARKY_FITNESS_API_ENCRYPTION_KEY: { format: hex, bytes: 32 }
     SPARKY_FITNESS_APP_DB_PASSWORD: { format: base64, bytes: 32 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
-    container_name: sparkyfitness-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     image: postgres:18.7-alpine
     restart: unless-stopped
     healthcheck:
@@ -27,13 +30,13 @@ services:
       POSTGRES_USER: sparkyfitness
       POSTGRES_PASSWORD_FILE: /run/secrets/sparkyfitness-database/DATABASE_PASSWORD
     volumes:
-      - ../../appdata/sparkyfitness/postgresql:/var/lib/postgresql
-      - /run/cicada/sparkyfitness-database:/run/secrets/sparkyfitness-database:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/postgresql:/var/lib/postgresql
+      - /run/cicada/${COMPOSE_PROJECT_NAME}-database:/run/secrets/sparkyfitness-database:ro
     networks:
       - internal
 
   server:
-    container_name: sparkyfitness-server
+    container_name: ${COMPOSE_PROJECT_NAME}-server
     image: codewithcj/sparkyfitness_server:v1.14.1
     restart: unless-stopped
     healthcheck:
@@ -46,7 +49,7 @@ services:
       SPARKY_FITNESS_APP_DB_USER: sparkyfitness_app
       TZ: Europe/Vienna
       NODE_ENV: production
-      SPARKY_FITNESS_FRONTEND_URL: https://health.zech.co
+      SPARKY_FITNESS_FRONTEND_URL: https://${SUBDOMAIN:-health}.${DOMAIN:?}
       SPARKY_FITNESS_LOG_LEVEL: ERROR
       SPARKY_FITNESS_PUBLIC_API_DOCS: 'false'
       SPARKY_FITNESS_DISABLE_SIGNUP: 'true'
@@ -79,9 +82,9 @@ services:
       SPARKY_FITNESS_EMAIL_USER_FILE: /run/secrets/sparkyfitness/SPARKY_FITNESS_EMAIL_USER
       SPARKY_FITNESS_EMAIL_PASS_FILE: /run/secrets/sparkyfitness/SPARKY_FITNESS_EMAIL_PASS
     volumes:
-      - ../../appdata/sparkyfitness/backup:/app/SparkyFitnessServer/backup
-      - ../../appdata/sparkyfitness/uploads:/app/SparkyFitnessServer/uploads
-      - /run/cicada/sparkyfitness:/run/secrets/sparkyfitness:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/backup:/app/SparkyFitnessServer/backup
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/uploads:/app/SparkyFitnessServer/uploads
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/sparkyfitness:ro
     networks:
       - internal
     depends_on:
@@ -89,21 +92,21 @@ services:
         condition: service_healthy
 
   frontend:
-    container_name: sparkyfitness-frontend
+    container_name: ${COMPOSE_PROJECT_NAME}-frontend
     image: codewithcj/sparkyfitness:v1.14.1
     restart: unless-stopped
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.sparkyfitness.rule: "Host(`health.zech.co`)"
-      traefik.http.routers.sparkyfitness.entrypoints: "websecure"
-      traefik.http.routers.sparkyfitness.tls: "true"
-      traefik.http.routers.sparkyfitness.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.sparkyfitness.loadbalancer.server.port: "80"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-health}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=80"
     environment:
-      SPARKY_FITNESS_FRONTEND_URL: https://health.zech.co
-      SPARKY_FITNESS_SERVER_HOST: sparkyfitness-server
+      SPARKY_FITNESS_FRONTEND_URL: https://${SUBDOMAIN:-health}.${DOMAIN:?}
+      SPARKY_FITNESS_SERVER_HOST: ${COMPOSE_PROJECT_NAME}-server
       SPARKY_FITNESS_SERVER_PORT: 3010
     networks:
       - proxy
@@ -113,9 +116,9 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   internal:
-    name: sparkyfitness-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge

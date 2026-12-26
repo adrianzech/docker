@@ -1,6 +1,9 @@
+x-deploy:
+  servers: [apps-prod]
+
 services:
   sonarr:
-    container_name: sonarr
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: lscr.io/linuxserver/sonarr:develop@sha256:32c580d56da3fd982399f559d265301c72829fabddddf43e9403ae13a72772c1
     restart: unless-stopped
     healthcheck:
@@ -10,26 +13,26 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.sonarr.rule: "Host(`sonarr.zech.co`)"
-      traefik.http.routers.sonarr.entrypoints: "websecure"
-      traefik.http.routers.sonarr.tls: "true"
-      traefik.http.routers.sonarr-api.rule: "Host(`sonarr.zech.co`) && (Path(`/api`) || PathPrefix(`/api/`))"
-      traefik.http.routers.sonarr-api.entrypoints: "websecure"
-      traefik.http.routers.sonarr-api.tls: "true"
-      traefik.http.routers.sonarr-api.priority: "100"
-      traefik.http.routers.sonarr-api.middlewares: "security-headers@file,compression@file"
-      traefik.http.routers.sonarr-api.service: "sonarr"
-      traefik.http.routers.sonarr.middlewares: "authentik@file,security-headers@file,compression@file"
-      traefik.http.services.sonarr.loadbalancer.server.port: "8989"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-sonarr}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-sonarr}.${DOMAIN:?}`) && (Path(`/api`) || PathPrefix(`/api/`))"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.priority=100"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api-${SERVER_SUFFIX:?}.service=${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=authentik@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=8989"
     environment:
       TZ: Europe/Vienna
       PUID: 1000
       PGID: 1000
     volumes:
-      - ../../appdata/sonarr/config:/config
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
       - /mnt/tv:/tv
       - /mnt/downloads:/downloads
     networks:
@@ -37,5 +40,5 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true

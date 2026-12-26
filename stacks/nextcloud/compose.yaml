@@ -17,6 +17,9 @@ x-cicada:
     JWT_SECRET: { format: hex, bytes: 32 }
     NEXTCLOUD_ADMIN_PASSWORD: { format: base64, bytes: 32 }
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   database:
     container_name: nextcloud-database
@@ -65,20 +68,20 @@ services:
       timeout: 10s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.nextcloud.rule: "Host(`cloud.zech.co`)"
-      traefik.http.routers.nextcloud.entrypoints: "websecure"
-      traefik.http.routers.nextcloud.tls: "true"
-      traefik.http.routers.nextcloud.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.nextcloud.loadbalancer.server.port: "80"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-cloud}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=80"
     environment:
       TRUSTED_PROXIES: 172.16.0.0/12
-      OVERWRITEHOST: cloud.zech.co
+      OVERWRITEHOST: ${SUBDOMAIN:-cloud}.${DOMAIN:?}
       OVERWRITEPROTOCOL: https
-      OVERWRITECLIURL: https://cloud.zech.co
-      NEXTCLOUD_TRUSTED_DOMAINS: cloud.zech.co
+      OVERWRITECLIURL: https://${SUBDOMAIN:-cloud}.${DOMAIN:?}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${SUBDOMAIN:-cloud}.${DOMAIN:?}
       SMTP_HOST: smtp.eu.mailgun.org
       SMTP_SECURE: tls
       SMTP_PORT: '587'
@@ -115,10 +118,10 @@ services:
     entrypoint: ["/cron.sh"]
     environment:
       TRUSTED_PROXIES: 172.16.0.0/12
-      OVERWRITEHOST: cloud.zech.co
+      OVERWRITEHOST: ${SUBDOMAIN:-cloud}.${DOMAIN:?}
       OVERWRITEPROTOCOL: https
-      OVERWRITECLIURL: https://cloud.zech.co
-      NEXTCLOUD_TRUSTED_DOMAINS: cloud.zech.co
+      OVERWRITECLIURL: https://${SUBDOMAIN:-cloud}.${DOMAIN:?}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${SUBDOMAIN:-cloud}.${DOMAIN:?}
       SMTP_HOST: smtp.eu.mailgun.org
       SMTP_SECURE: tls
       SMTP_PORT: '587'
@@ -153,14 +156,14 @@ services:
       timeout: 10s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.nextcloud-office.rule: "Host(`office.zech.co`)"
-      traefik.http.routers.nextcloud-office.entrypoints: "websecure"
-      traefik.http.routers.nextcloud-office.tls: "true"
-      traefik.http.routers.nextcloud-office.middlewares: "internal-only@file,security-headers@file,compression@file"
-      traefik.http.services.nextcloud-office.loadbalancer.server.port: "80"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-office-${SERVER_SUFFIX:?}.rule=Host(`${OFFICE_SUBDOMAIN:-office}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-office-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-office-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-office-${SERVER_SUFFIX:?}.middlewares=internal-only@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-office-${SERVER_SUFFIX:?}.loadbalancer.server.port=80"
     env_file:
       - /run/cicada/komodo-env/nextcloud-office.env
     environment:
@@ -178,7 +181,7 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   database-backup:

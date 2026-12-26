@@ -1,23 +1,26 @@
+x-deploy:
+  servers: [apps-prod]
+
 services:
   changedetection:
-    container_name: changedetection
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: dgtlmoon/changedetection.io:0.71.5
     restart: unless-stopped
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.changedetection.rule: "Host(`change.zech.co`)"
-      traefik.http.routers.changedetection.entrypoints: "websecure"
-      traefik.http.routers.changedetection.tls: "true"
-      traefik.http.routers.changedetection.middlewares: "authentik@file,security-headers@file,compression@file"
-      traefik.http.services.changedetection.loadbalancer.server.port: "5000"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-change}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=authentik@file,security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=5000"
     volumes:
-      - ../../appdata/changedetection/datastore:/datastore
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/datastore:/datastore
     networks:
       - proxy
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true

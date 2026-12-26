@@ -1,9 +1,12 @@
 x-cicada:
   uid: 0
 
+x-deploy:
+  servers: [apps-prod]
+
 services:
   profilarr:
-    container_name: profilarr
+    container_name: ${COMPOSE_PROJECT_NAME}
     image: ghcr.io/dictionarry-hub/profilarr:2.3.1
     restart: unless-stopped
     healthcheck:
@@ -13,14 +16,14 @@ services:
       timeout: 5s
       retries: 5
     labels:
-      kop.enable: "true"
-      traefik.enable: "true"
-      traefik.docker.network: "proxy-prod"
-      traefik.http.routers.profilarr.rule: "Host(`profilarr.zech.co`)"
-      traefik.http.routers.profilarr.entrypoints: "websecure"
-      traefik.http.routers.profilarr.tls: "true"
-      traefik.http.routers.profilarr.middlewares: "security-headers@file,compression@file"
-      traefik.http.services.profilarr.loadbalancer.server.port: "6868"
+      - "kop.enable=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:?}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.rule=Host(`${SUBDOMAIN:-profilarr}.${DOMAIN:?}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.tls=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.middlewares=security-headers@file,compression@file"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-${SERVER_SUFFIX:?}.loadbalancer.server.port=6868"
     environment:
       PARSER_HOST: parser
       PARSER_PORT: 5000
@@ -28,14 +31,14 @@ services:
       PGID: "1000"
       UMASK: "022"
       TZ: Europe/Vienna
-      ORIGIN: https://profilarr.zech.co
+      ORIGIN: https://${SUBDOMAIN:-profilarr}.${DOMAIN:?}
       AUTH: oidc
       OIDC_DISCOVERY_URL: https://sso.zech.co/application/o/profilarr/.well-known/openid-configuration
       OIDC_CLIENT_ID_FILE: /run/secrets/profilarr/OIDC_CLIENT_ID
       OIDC_CLIENT_SECRET_FILE: /run/secrets/profilarr/OIDC_CLIENT_SECRET
     volumes:
-      - ../../appdata/profilarr/config:/config
-      - /run/cicada/profilarr:/run/secrets/profilarr:ro
+      - ../../appdata/${COMPOSE_PROJECT_NAME}/config:/config
+      - /run/cicada/${COMPOSE_PROJECT_NAME}:/run/secrets/profilarr:ro
     networks:
       - proxy
       - internal
@@ -44,7 +47,7 @@ services:
         condition: service_healthy
 
   parser:
-    container_name: profilarr-parser
+    container_name: ${COMPOSE_PROJECT_NAME}-parser
     image: ghcr.io/dictionarry-hub/profilarr-parser:2.3.1
     restart: unless-stopped
     healthcheck:
@@ -58,9 +61,9 @@ services:
 
 networks:
   proxy:
-    name: proxy-prod
+    name: ${PROXY_NETWORK:?}
     external: true
 
   internal:
-    name: profilarr-internal
+    name: ${COMPOSE_PROJECT_NAME}-internal
     driver: bridge
