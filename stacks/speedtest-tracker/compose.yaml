@@ -34,7 +34,7 @@ services:
 
   speedtest-tracker:
     container_name: ${COMPOSE_PROJECT_NAME}
-    image: lscr.io/linuxserver/speedtest-tracker:1.16.0
+    image: lscr.io/linuxserver/speedtest-tracker:1.16.1
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -fSs http://localhost/api/healthcheck | jq -e '.message == \"Speedtest Tracker is running!\"' > /dev/null || exit 1"]
