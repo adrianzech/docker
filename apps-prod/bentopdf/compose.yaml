@@ -1,0 +1,27 @@
+services:
+  bentopdf:
+    container_name: bentopdf
+    image: ghcr.io/alam00000/bentopdf-simple:2.8.12
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ > /dev/null || exit 1"]
+      start_period: 10s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.bentopdf-prod.rule: "Host(`pdf.zech.co`)"
+      traefik.http.routers.bentopdf-prod.entrypoints: "websecure"
+      traefik.http.routers.bentopdf-prod.tls: "true"
+      traefik.http.routers.bentopdf-prod.middlewares: "authentik@file,security-headers@file,compression@file"
+      traefik.http.services.bentopdf-prod.loadbalancer.server.port: "8080"
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true

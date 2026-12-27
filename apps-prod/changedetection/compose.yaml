@@ -1,0 +1,23 @@
+services:
+  changedetection:
+    container_name: changedetection
+    image: dgtlmoon/changedetection.io:0.71.5
+    restart: unless-stopped
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.changedetection-prod.rule: "Host(`change.zech.co`)"
+      traefik.http.routers.changedetection-prod.entrypoints: "websecure"
+      traefik.http.routers.changedetection-prod.tls: "true"
+      traefik.http.routers.changedetection-prod.middlewares: "authentik@file,security-headers@file,compression@file"
+      traefik.http.services.changedetection-prod.loadbalancer.server.port: "5000"
+    volumes:
+      - /opt/docker/appdata/changedetection/datastore:/datastore
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true

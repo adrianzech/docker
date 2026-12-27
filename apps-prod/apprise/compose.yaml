@@ -1,0 +1,38 @@
+services:
+  apprise:
+    container_name: apprise
+    image: caronc/apprise:2.4.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/status')"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.apprise-prod.rule: "Host(`apprise.zech.co`)"
+      traefik.http.routers.apprise-prod.entrypoints: "websecure"
+      traefik.http.routers.apprise-prod.tls: "true"
+      traefik.http.routers.apprise-prod.middlewares: "internal-only@file,security-headers@file,compression@file"
+      traefik.http.routers.apprise-prod.service: "apprise-prod"
+      traefik.http.services.apprise-prod.loadbalancer.server.port: "8000"
+    environment:
+      APPRISE_STATEFUL_MODE: hash
+      APPRISE_WORKER_COUNT: "1"
+      APPRISE_ADMIN: "y"
+    volumes:
+      - /opt/docker/appdata/apprise/config:/config
+      - /opt/docker/appdata/apprise/attach:/attach
+      - /opt/docker/appdata/apprise/plugin:/plugin
+    tmpfs:
+      - /tmp
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true

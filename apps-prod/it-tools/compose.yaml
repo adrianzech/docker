@@ -1,0 +1,21 @@
+services:
+  it-tools:
+    container_name: it-tools
+    image: sharevb/it-tools:2026.11.22
+    restart: unless-stopped
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.it-tools-prod.rule: "Host(`tools.zech.co`)"
+      traefik.http.routers.it-tools-prod.entrypoints: "websecure"
+      traefik.http.routers.it-tools-prod.tls: "true"
+      traefik.http.routers.it-tools-prod.middlewares: "authentik@file,security-headers@file,compression@file"
+      traefik.http.services.it-tools-prod.loadbalancer.server.port: "8080"
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
