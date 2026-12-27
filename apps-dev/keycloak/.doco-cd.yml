@@ -1,0 +1,3 @@
+external_secrets:
+  DATABASE_PASSWORD: op://Docker/Keycloak/DATABASE_PASSWORD
+  KEYCLOAK_ADMIN_PASSWORD: op://Docker/Keycloak/KEYCLOAK_ADMIN_PASSWORD

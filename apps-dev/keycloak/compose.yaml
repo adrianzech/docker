@@ -1,0 +1,88 @@
+services:
+  database:
+    container_name: keycloak-database
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/keycloak/postgres:/var/lib/postgresql
+    networks:
+      - internal
+
+  server:
+    container_name: keycloak-server
+    image: quay.io/keycloak/keycloak:26.8.4
+    restart: unless-stopped
+    command: ["--config-file=/run/secrets/keycloak.conf", "start", "--server-async-bootstrap=false"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q 'HTTP/1.0 200' <&3"]
+      start_period: 60s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "8080:8080"
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-dev"
+      traefik.http.routers.keycloak.rule: "Host(`sso.zech.dev`)"
+      traefik.http.routers.keycloak.entrypoints: "websecure"
+      traefik.http.routers.keycloak.tls: "true"
+      traefik.http.routers.keycloak.tls.certresolver: "letsencrypt"
+      traefik.http.routers.keycloak.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.keycloak.loadbalancer.server.port: "8080"
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: database
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_HOSTNAME: https://sso.zech.dev
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+    configs:
+      - source: keycloak-conf
+        target: /run/secrets/keycloak.conf
+        uid: "1000"
+        gid: "0"
+        mode: 0400
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+
+secrets:
+  database-password:
+    environment: DATABASE_PASSWORD
+
+configs:
+  keycloak-conf:
+    content: |
+      db-password=${DATABASE_PASSWORD:?}
+      bootstrap-admin-password=${KEYCLOAK_ADMIN_PASSWORD:?}
+
+networks:
+  proxy:
+    name: proxy-dev
+    external: true
+
+  internal:
+    name: keycloak-internal
+    driver: bridge
