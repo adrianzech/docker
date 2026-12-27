@@ -1,0 +1,126 @@
+services:
+  database:
+    container_name: norish-database
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: norish
+      POSTGRES_USER: norish
+      POSTGRES_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/norish/database:/var/lib/postgresql
+    networks:
+      - internal
+      - database-backup
+
+  valkey:
+    container_name: norish-valkey
+    image: valkey/valkey:9.2.2-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - /opt/docker/appdata/norish/valkey:/data
+    networks:
+      - internal
+
+  norish:
+    container_name: norish-app
+    image: norishapp/norish:v0.28.0-beta
+    restart: unless-stopped
+    command: ["node", "--env-file=/run/secrets/runtime.env", "--max-semi-space-size=4", "--optimize-for-size", "--import", "/app/compiled-workspace-hooks.mjs", "/app/apps/web/server/index.js"]
+    user: "1000:1000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3000/api/v1/health', r => process.exit(r.statusCode===200?0:1))\""]
+      start_period: 1m
+      interval: 1m
+      timeout: 15s
+      retries: 3
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.norish-prod.rule: "Host(`norish.zech.co`)"
+      traefik.http.routers.norish-prod.entrypoints: "websecure"
+      traefik.http.routers.norish-prod.tls: "true"
+      traefik.http.routers.norish-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.norish-prod.loadbalancer.server.port: "3000"
+    environment:
+      DATABASE_NAME: norish
+      DATABASE_USER: norish
+      VALKEY_URL: valkey://valkey:6379
+      OBSCURA_ENDPOINT: ws://obscura:9222
+      AUTH_URL: https://norish.zech.co
+      UPLOADS_DIR: /app/uploads
+      DEFAULT_LOCALE: de-informal
+      ENABLED_LOCALES: en,de-informal,de-formal
+      PASSWORD_AUTH_ENABLED: "false"
+      OIDC_NAME: Authentik
+      OIDC_ISSUER: https://sso.zech.co
+      OIDC_WELLKNOWN: https://sso.zech.co/application/o/norish/.well-known/openid-configuration
+    configs:
+      - source: runtime-env
+        target: /run/secrets/runtime.env
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/norish/uploads:/app/uploads
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      obscura:
+        condition: service_started
+
+  obscura:
+    container_name: norish-obscura
+    image: norishapp/obscura:0.2.7-norish.1
+    restart: unless-stopped
+    environment:
+      OBSCURA_CDP_TOKEN: ${OBSCURA_CDP_TOKEN}
+    networks:
+      - internal
+
+secrets:
+  database-password:
+    environment: DATABASE_PASSWORD
+
+configs:
+  runtime-env:
+    content: |
+      DATABASE_URL=postgres://norish:${DATABASE_PASSWORD}@database:5432/norish
+      MASTER_KEY=${MASTER_KEY}
+      OBSCURA_CDP_TOKEN=${OBSCURA_CDP_TOKEN}
+      OIDC_CLIENT_ID=${OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET}
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  database-backup:
+    external: true
+
+  internal:
+    name: norish-internal
+    driver: bridge

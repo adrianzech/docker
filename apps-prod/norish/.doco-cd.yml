@@ -1,0 +1,6 @@
+external_secrets:
+  DATABASE_PASSWORD: op://Docker/Norish/DATABASE_PASSWORD
+  OBSCURA_CDP_TOKEN: op://Docker/Norish/OBSCURA_CDP_TOKEN
+  MASTER_KEY: op://Docker/Norish/MASTER_KEY
+  OIDC_CLIENT_ID: op://Docker/Norish/OIDC_CLIENT_ID
+  OIDC_CLIENT_SECRET: op://Docker/Norish/OIDC_CLIENT_SECRET

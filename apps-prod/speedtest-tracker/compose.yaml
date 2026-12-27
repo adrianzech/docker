@@ -1,0 +1,111 @@
+services:
+  database:
+    container_name: speedtest-tracker-database
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: speedtest_tracker
+      POSTGRES_USER: speedtest_tracker
+      POSTGRES_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/speedtest-tracker/database:/var/lib/postgresql
+    networks:
+      - internal
+      - database-backup
+
+  speedtest-tracker:
+    container_name: speedtest-tracker
+    image: lscr.io/linuxserver/speedtest-tracker:1.16.2
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fSs http://localhost/api/healthcheck | jq -e '.message == \"Speedtest Tracker is running!\"' > /dev/null || exit 1"]
+      start_period: 30s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.speedtest-tracker-prod.rule: "Host(`speedtest.zech.co`)"
+      traefik.http.routers.speedtest-tracker-prod.entrypoints: "websecure"
+      traefik.http.routers.speedtest-tracker-prod.tls: "true"
+      traefik.http.routers.speedtest-tracker-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.speedtest-tracker-prod.loadbalancer.server.port: "80"
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: database
+      DB_PORT: 5432
+      DB_DATABASE: speedtest_tracker
+      DB_USERNAME: speedtest_tracker
+      FILE__DB_PASSWORD: /run/secrets/DATABASE_PASSWORD
+      PUID: "1000"
+      PGID: "1000"
+      APP_TIMEZONE: Europe/vienna
+      FILE__APP_KEY: /run/secrets/APP_KEY
+      APP_URL: https://speedtest.zech.co
+      ASSET_URL: https://speedtest.zech.co
+      SPEEDTEST_SCHEDULE: "0 */6 * * *"
+      MAIL_MAILER: smtp
+      MAIL_HOST: smtp.eu.mailgun.org
+      MAIL_PORT: "587"
+      FILE__MAIL_USERNAME: /run/secrets/MAIL_USERNAME
+      FILE__MAIL_PASSWORD: /run/secrets/MAIL_PASSWORD
+      MAIL_FROM_ADDRESS: speedtest@zech.co
+      MAIL_FROM_NAME: Speedtest Tracker
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        mode: 0400
+      - source: app-key
+        target: APP_KEY
+        mode: 0400
+      - source: mail-username
+        target: MAIL_USERNAME
+        mode: 0400
+      - source: mail-password
+        target: MAIL_PASSWORD
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/speedtest-tracker/config:/config
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+
+secrets:
+  database-password:
+    environment: DATABASE_PASSWORD
+
+  app-key:
+    environment: APP_KEY
+
+  mail-username:
+    environment: MAIL_USERNAME
+
+  mail-password:
+    environment: MAIL_PASSWORD
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  database-backup:
+    external: true
+
+  internal:
+    name: speedtest-tracker-internal
+    driver: bridge

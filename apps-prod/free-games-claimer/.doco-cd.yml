@@ -1,0 +1,16 @@
+external_secrets:
+  EG_EMAIL: op://Docker/Free Games Claimer/EG_EMAIL
+  EG_PASSWORD: op://Docker/Free Games Claimer/EG_PASSWORD
+  EG_OTP_KEY: op://Docker/Free Games Claimer/EG_OTP_KEY
+  UBI_EMAIL: op://Docker/Free Games Claimer/UBI_EMAIL
+  UBI_PASSWORD: op://Docker/Free Games Claimer/UBI_PASSWORD
+  UBI_OTP_KEY: op://Docker/Free Games Claimer/UBI_OTP_KEY
+  STEAM_USERNAME: op://Docker/Free Games Claimer/STEAM_USERNAME
+  STEAM_PASSWORD: op://Docker/Free Games Claimer/STEAM_PASSWORD
+  GOG_EMAIL: op://Docker/Free Games Claimer/GOG_EMAIL
+  GOG_PASSWORD: op://Docker/Free Games Claimer/GOG_PASSWORD
+  GOG_OTP_KEY: op://Docker/Free Games Claimer/GOG_OTP_KEY
+  PG_EMAIL: op://Docker/Free Games Claimer/PG_EMAIL
+  PG_PASSWORD: op://Docker/Free Games Claimer/PG_PASSWORD
+  PG_OTP_KEY: op://Docker/Free Games Claimer/PG_OTP_KEY
+  NOTIFY: op://Docker/Free Games Claimer/NOTIFY

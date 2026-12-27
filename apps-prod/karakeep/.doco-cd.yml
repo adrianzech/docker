@@ -1,0 +1,7 @@
+external_secrets:
+  MEILI_MASTER_KEY: op://Docker/Karakeep/MEILI_MASTER_KEY
+  NEXTAUTH_SECRET: op://Docker/Karakeep/NEXTAUTH_SECRET
+  OAUTH_CLIENT_ID: op://Docker/Karakeep/OAUTH_CLIENT_ID
+  OAUTH_CLIENT_SECRET: op://Docker/Karakeep/OAUTH_CLIENT_SECRET
+  SMTP_USER: op://Docker/Karakeep/SMTP_USER
+  SMTP_PASSWORD: op://Docker/Karakeep/SMTP_PASSWORD

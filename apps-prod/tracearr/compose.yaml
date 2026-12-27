@@ -1,0 +1,140 @@
+services:
+  database:
+    container_name: tracearr-database
+    image: timescale/timescaledb-ha:pg18.4-ts2.29.0
+    restart: unless-stopped
+    command: postgres -c timescaledb.license=timescale -c timescaledb.max_tuples_decompressed_per_dml_transaction=0 -c max_locks_per_transaction=4096 -c timescaledb.telemetry_level=off
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: tracearr
+      POSTGRES_USER: tracearr
+      POSTGRES_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/tracearr/database:/home/postgres/pgdata/data
+    networks:
+      - internal
+      - database-backup
+
+  valkey:
+    container_name: tracearr-valkey
+    image: valkey/valkey:9.2.2-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - /opt/docker/appdata/tracearr/valkey:/data
+    networks:
+      - internal
+
+  tracearr:
+    container_name: tracearr-app
+    image: ghcr.io/connorgallopo/tracearr:3.4.0
+    restart: unless-stopped
+    command: ["node", "--env-file=/run/secrets/runtime.env", "apps/server/dist/index.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      start_period: 60s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.tracearr-prod.rule: "Host(`tracearr.zech.co`)"
+      traefik.http.routers.tracearr-prod.entrypoints: "websecure"
+      traefik.http.routers.tracearr-prod.tls: "true"
+      traefik.http.routers.tracearr-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.tracearr-prod.loadbalancer.server.port: "3000"
+    environment:
+      DATABASE_NAME: tracearr
+      DATABASE_USER: tracearr
+      DATABASE_URL_FILE: /run/secrets/DATABASE_URL
+      JWT_SECRET_FILE: /run/secrets/JWT_SECRET
+      COOKIE_SECRET_FILE: /run/secrets/COOKIE_SECRET
+      REDIS_URL: redis://valkey:6379
+      TZ: Europe/Vienna
+      CORS_ORIGIN: https://tracearr.zech.co
+      TRUST_PROXY: "true"
+      OIDC_ISSUER_URL: https://sso.zech.co/application/o/tracearr/
+      OIDC_PROVIDER_NAME: Authentik
+    secrets:
+      - source: jwt-secret
+        target: JWT_SECRET
+        uid: "1001"
+        gid: "1001"
+        mode: 0400
+      - source: cookie-secret
+        target: COOKIE_SECRET
+        uid: "1001"
+        gid: "1001"
+        mode: 0400
+    configs:
+      - source: runtime-env
+        target: /run/secrets/runtime.env
+        uid: "1001"
+        gid: "1001"
+        mode: 0400
+      - source: database-url
+        target: /run/secrets/DATABASE_URL
+        uid: "1001"
+        gid: "1001"
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/tracearr/backups:/data/backup
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+secrets:
+  database-password:
+    environment: DATABASE_PASSWORD
+
+  jwt-secret:
+    environment: JWT_SECRET
+
+  cookie-secret:
+    environment: COOKIE_SECRET
+
+configs:
+  runtime-env:
+    content: |
+      BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
+      OIDC_CLIENT_ID=${OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET}
+
+  database-url:
+    content: |-
+      postgres://tracearr:${DATABASE_PASSWORD}@database:5432/tracearr
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  database-backup:
+    external: true
+
+  internal:
+    name: tracearr-internal
+    driver: bridge

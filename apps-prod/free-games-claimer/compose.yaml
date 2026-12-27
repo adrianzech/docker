@@ -1,0 +1,70 @@
+services:
+  free-games-claimer:
+    container_name: free-games-claimer
+    image: ghcr.io/p-adamiec/free-games-claimer-remaster:v1.18
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep python3 && curl --fail http://127.0.0.1:7080 || exit 1"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.free-games-claimer-prod.rule: "Host(`fgc.zech.co`)"
+      traefik.http.routers.free-games-claimer-prod.entrypoints: "websecure"
+      traefik.http.routers.free-games-claimer-prod.tls: "true"
+      traefik.http.routers.free-games-claimer-prod.middlewares: "authentik@file,security-headers@file,compression@file"
+      traefik.http.services.free-games-claimer-prod.loadbalancer.server.port: "7080"
+    environment:
+      VNC_URL: https://fgc.zech.co
+      SCHEDULER_HOURS: '0'
+      SCHEDULER_TIMEZONE: Europe/Vienna
+      SCHEDULER_FIXED_TIMES: '19:00'
+      RUN_ON_STARTUP: 'true'
+      DEBUG: 'false'
+      STORES: steam,epic,fab,prime,gog,ubisoft
+      EG_MOBILE: 'true'
+      EG_MOBILE_PLATFORMS: android,ios
+      FAB_ACCEPT_EULA: 'true'
+      NOTIFY_ERRORS: 'true'
+      NOTIFY_CLAIM_FAILS: 'false'
+      NOTIFY_ALREADY_CLAIMED: 'false'
+      NOTIFY_MISSING_BASE: 'false'
+      NOTIFY_DOWNLOAD_ONLY: 'false'
+      NOTIFY_UPDATES: 'false'
+      NOTIFY_LOGIN_REQUEST: 'true'
+    configs:
+      - source: runtime-env
+        target: /fgc/.env
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/free-games-claimer-remaster/data:/fgc/data
+    networks:
+      - proxy
+
+configs:
+  runtime-env:
+    content: |
+      EG_EMAIL=${EG_EMAIL}
+      EG_PASSWORD=${EG_PASSWORD}
+      EG_OTP_KEY=${EG_OTP_KEY}
+      UBI_EMAIL=${UBI_EMAIL}
+      UBI_PASSWORD=${UBI_PASSWORD}
+      UBI_OTP_KEY=${UBI_OTP_KEY}
+      STEAM_USERNAME=${STEAM_USERNAME}
+      STEAM_PASSWORD=${STEAM_PASSWORD}
+      GOG_EMAIL=${GOG_EMAIL}
+      GOG_PASSWORD=${GOG_PASSWORD}
+      GOG_OTP_KEY=${GOG_OTP_KEY}
+      PG_EMAIL=${PG_EMAIL}
+      PG_PASSWORD=${PG_PASSWORD}
+      PG_OTP_KEY=${PG_OTP_KEY}
+      NOTIFY=${NOTIFY}
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true

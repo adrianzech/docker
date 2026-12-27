@@ -1,0 +1,119 @@
+services:
+  caldav-bridge:
+    container_name: dynacat-caldav-bridge
+    image: python:3.15.2-alpine3.23
+    restart: unless-stopped
+    command: ["python", "-u", "/app/bridge.py"]
+    user: 65532:65532
+    working_dir: /app
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      start_period: 10s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      PORT: 8090
+      TZ: Europe/Vienna
+      FASTMAIL_CALDAV_URL_FILE: /run/secrets/FASTMAIL_CALDAV_URL
+      FASTMAIL_USERNAME_FILE: /run/secrets/FASTMAIL_USERNAME
+      FASTMAIL_APP_PASSWORD_FILE: /run/secrets/FASTMAIL_APP_PASSWORD
+    secrets:
+      - source: fastmail-caldav-url
+        target: FASTMAIL_CALDAV_URL
+        uid: "65532"
+        gid: "65532"
+        mode: 0400
+      - source: fastmail-username
+        target: FASTMAIL_USERNAME
+        uid: "65532"
+        gid: "65532"
+        mode: 0400
+      - source: fastmail-app-password
+        target: FASTMAIL_APP_PASSWORD
+        uid: "65532"
+        gid: "65532"
+        mode: 0400
+    configs:
+      - source: caldav-bridge
+        target: /app/bridge.py
+        mode: 0444
+    volumes:
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
+    networks:
+      - internal
+
+  dynacat:
+    container_name: dynacat
+    image: panonim/dynacat:3.0.4
+    restart: unless-stopped
+    command: ["--env-file=/run/secrets/runtime.env"]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:8080/api/healthz || exit 1"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.dynacat-prod.rule: "Host(`dashboard.zech.co`)"
+      traefik.http.routers.dynacat-prod.entrypoints: "websecure"
+      traefik.http.routers.dynacat-prod.tls: "true"
+      traefik.http.routers.dynacat-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.dynacat-prod.loadbalancer.server.port: "8080"
+    environment:
+      TZ: Europe/Vienna
+      DYNACAT_OIDC_ISSUER_URL: https://sso.zech.co/application/o/dynacat/
+      DYNACAT_OIDC_REDIRECT_URL: https://dashboard.zech.co/api/oidc/callback
+    configs:
+      - source: runtime-env
+        target: /run/secrets/runtime.env
+        mode: 0400
+      - source: dynacat
+        target: /app/config/dynacat.yml
+        mode: 0444
+      - source: home
+        target: /app/config/home.yml
+        mode: 0444
+      - source: services
+        target: /app/config/services.yml
+        mode: 0444
+      - source: user-css
+        target: /app/assets/user.css
+        mode: 0444
+      - source: localize-de
+        target: /app/assets/localize-de.js
+        mode: 0444
+    volumes:
+      - /opt/docker/appdata/dynacat/data:/app/data
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      caldav-bridge:
+        condition: service_healthy
+
+secrets:
+  fastmail-caldav-url:
+    environment: FASTMAIL_CALDAV_URL
+
+  fastmail-username:
+    environment: FASTMAIL_USERNAME
+
+  fastmail-app-password:
+    environment: FASTMAIL_APP_PASSWORD
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  internal:
+    name: dynacat-internal
+    driver: bridge

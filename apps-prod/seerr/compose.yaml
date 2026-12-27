@@ -1,0 +1,85 @@
+services:
+  database:
+    container_name: seerr-database
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: seerr
+      POSTGRES_USER: seerr
+      POSTGRES_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/seerr/database:/var/lib/postgresql
+    networks:
+      - internal
+      - database-backup
+
+  seerr:
+    container_name: seerr
+    image: ghcr.io/seerr-team/seerr:preview-new-oidc
+    restart: unless-stopped
+    command: ["node", "--env-file=/run/secrets/runtime.env", "dist/index.js"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1"]
+      start_period: 20s
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.seerr-prod.rule: "Host(`seerr.zech.co`)"
+      traefik.http.routers.seerr-prod.entrypoints: "websecure"
+      traefik.http.routers.seerr-prod.tls: "true"
+      traefik.http.routers.seerr-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.seerr-prod.loadbalancer.server.port: "5055"
+    environment:
+      TZ: Europe/Vienna
+      DB_TYPE: postgres
+      DB_HOST: database
+      DB_PORT: 5432
+      DB_NAME: seerr
+      DB_USER: seerr
+      NODE_ENV: production
+    configs:
+      - source: runtime-env
+        target: /run/secrets/runtime.env
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/seerr/config:/app/config
+    networks:
+      - proxy
+      - internal
+
+secrets:
+  database-password:
+    environment: DATABASE_PASSWORD
+
+configs:
+  runtime-env:
+    content: |
+      DB_PASS=${DATABASE_PASSWORD}
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  database-backup:
+    external: true
+
+  internal:
+    name: seerr-internal
+    driver: bridge

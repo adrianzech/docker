@@ -1,0 +1,7 @@
+external_secrets:
+  DATABASE_PASSWORD: op://Docker/Tracearr/DATABASE_PASSWORD
+  JWT_SECRET: op://Docker/Tracearr/JWT_SECRET
+  COOKIE_SECRET: op://Docker/Tracearr/COOKIE_SECRET
+  BETTER_AUTH_SECRET: op://Docker/Tracearr/BETTER_AUTH_SECRET
+  OIDC_CLIENT_ID: op://Docker/Tracearr/OIDC_CLIENT_ID
+  OIDC_CLIENT_SECRET: op://Docker/Tracearr/OIDC_CLIENT_SECRET

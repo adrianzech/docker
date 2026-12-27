@@ -1,0 +1,1020 @@
+configs:
+  caldav-bridge:
+    content: |
+      import base64
+      import json
+      import os
+      import re
+      import urllib.error
+      import urllib.request
+      import xml.etree.ElementTree as ET
+      from datetime import date, datetime, time, timedelta, timezone
+      from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+      from pathlib import Path
+      from urllib.parse import parse_qs, urlparse
+      from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+
+      def read_setting(name):
+          path = os.environ.get(f"{name}_FILE")
+          if path:
+              return Path(path).read_bytes().decode("utf-8")
+          return os.environ.get(name, "")
+
+
+      CALDAV_URL = read_setting("FASTMAIL_CALDAV_URL").strip()
+      CALDAV_USERNAME = read_setting("FASTMAIL_USERNAME")
+      CALDAV_PASSWORD = read_setting("FASTMAIL_APP_PASSWORD")
+      LOCAL_TIMEZONE = ZoneInfo(os.environ.get("TZ", "Europe/Vienna"))
+      PORT = int(os.environ.get("PORT", "8090"))
+      FASTMAIL_CALDAV_HOST = "caldav.fastmail.com"
+
+      GERMAN_WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+      ICAL_DATETIME = re.compile(r"^(\d{8})T(\d{6})(Z?)$$")
+
+
+      def validate_configuration():
+          if not CALDAV_URL or not CALDAV_USERNAME or not CALDAV_PASSWORD:
+              raise RuntimeError("Fastmail CalDAV configuration is incomplete")
+
+          parsed = urlparse(CALDAV_URL)
+          if parsed.scheme != "https":
+              raise RuntimeError("Fastmail CalDAV URL must use HTTPS")
+          if parsed.hostname != FASTMAIL_CALDAV_HOST:
+              raise RuntimeError(f"Fastmail CalDAV URL must use {FASTMAIL_CALDAV_HOST}")
+          if parsed.username is not None or parsed.password is not None:
+              raise RuntimeError("Fastmail CalDAV URL must not contain credentials")
+          if parsed.port not in (None, 443):
+              raise RuntimeError("Fastmail CalDAV URL must use the standard HTTPS port")
+          if not parsed.path.startswith("/dav/calendars/"):
+              raise RuntimeError("Fastmail CalDAV URL must point to a calendar collection")
+          if parsed.query or parsed.fragment:
+              raise RuntimeError("Fastmail CalDAV URL must not contain a query or fragment")
+
+
+      def unfold_ical(value):
+          return re.sub(r"\r?\n[ \t]", "", value).replace("\r\n", "\n")
+
+
+      def unescape_ical(value):
+          return (
+              value.replace("\\N", "\n")
+              .replace("\\n", "\n")
+              .replace("\\,", ",")
+              .replace("\\;", ";")
+              .replace("\\\\", "\\")
+          )
+
+
+      def parse_property(line):
+          if ":" not in line:
+              return None, {}, ""
+          head, value = line.split(":", 1)
+          parts = head.split(";")
+          parameters = {}
+          for parameter in parts[1:]:
+              if "=" in parameter:
+                  key, parameter_value = parameter.split("=", 1)
+                  parameters[key.upper()] = parameter_value.strip('"')
+          return parts[0].upper(), parameters, value
+
+
+      def timezone_for(name):
+          if not name:
+              return LOCAL_TIMEZONE
+          try:
+              return ZoneInfo(name)
+          except ZoneInfoNotFoundError:
+              return LOCAL_TIMEZONE
+
+
+      def parse_ical_datetime(value, parameters):
+          if parameters.get("VALUE") == "DATE" or (len(value) == 8 and "T" not in value):
+              parsed_date = date(int(value[0:4]), int(value[4:6]), int(value[6:8]))
+              return datetime.combine(parsed_date, time.min, LOCAL_TIMEZONE), True
+
+          match = ICAL_DATETIME.match(value)
+          if not match:
+              raise ValueError("unsupported iCalendar datetime")
+
+          source_timezone = timezone.utc if match.group(3) == "Z" else timezone_for(parameters.get("TZID"))
+          parsed = datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S").replace(tzinfo=source_timezone)
+          return parsed.astimezone(LOCAL_TIMEZONE), False
+
+
+      def parse_events(calendar_data, window_start, window_end):
+          events = []
+          current = None
+
+          for line in unfold_ical(calendar_data).splitlines():
+              if line == "BEGIN:VEVENT":
+                  current = {}
+                  continue
+              if line == "END:VEVENT":
+                  if current is not None:
+                      event = build_event(current, window_start, window_end)
+                      if event:
+                          events.append(event)
+                  current = None
+                  continue
+              if current is None:
+                  continue
+
+              name, parameters, value = parse_property(line)
+              if name in {"DTSTART", "DTEND", "SUMMARY", "LOCATION", "URL", "UID", "STATUS"}:
+                  current[name] = (parameters, value)
+
+          return events
+
+
+      def build_event(properties, window_start, window_end):
+          if "DTSTART" not in properties or properties.get("STATUS", ({}, ""))[1].upper() == "CANCELLED":
+              return None
+
+          try:
+              start, all_day = parse_ical_datetime(properties["DTSTART"][1], properties["DTSTART"][0])
+              if "DTEND" in properties:
+                  end, _ = parse_ical_datetime(properties["DTEND"][1], properties["DTEND"][0])
+              else:
+                  end = start + (timedelta(days=1) if all_day else timedelta(hours=1))
+          except (ValueError, TypeError):
+              return None
+
+          if end <= window_start or start >= window_end:
+              return None
+
+          title = unescape_ical(properties.get("SUMMARY", ({}, "Termin"))[1]) or "Termin"
+          location = unescape_ical(properties.get("LOCATION", ({}, ""))[1])
+          event_url = properties.get("URL", ({}, ""))[1]
+          uid = properties.get("UID", ({}, ""))[1]
+
+          time_label = "Ganztägig" if all_day else start.strftime("%H:%M")
+          if not all_day and end.date() == start.date() and end > start:
+              time_label += "–" + end.strftime("%H:%M")
+
+          return {
+              "id": uid + start.isoformat(),
+              "title": title,
+              "location": location,
+              "url": event_url,
+              "start": start.isoformat(),
+              "end": end.isoformat(),
+              "allDay": all_day,
+              "dateLabel": f"{GERMAN_WEEKDAYS[start.weekday()]}, {start.strftime('%d.%m.')}",
+              "timeLabel": time_label,
+          }
+
+
+      def fetch_events(days):
+          now = datetime.now(LOCAL_TIMEZONE)
+          window_start = datetime.combine(now.date(), time.min, LOCAL_TIMEZONE)
+          window_end = window_start + timedelta(days=days)
+          caldav_start = window_start.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+          caldav_end = window_end.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+          body = f'''<?xml version="1.0" encoding="utf-8" ?>
+      <c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+        <d:prop>
+          <d:getetag />
+          <c:calendar-data><c:expand start="{caldav_start}" end="{caldav_end}" /></c:calendar-data>
+        </d:prop>
+        <c:filter>
+          <c:comp-filter name="VCALENDAR">
+            <c:comp-filter name="VEVENT"><c:time-range start="{caldav_start}" end="{caldav_end}" /></c:comp-filter>
+          </c:comp-filter>
+        </c:filter>
+      </c:calendar-query>'''.encode()
+
+          credentials = base64.b64encode(f"{CALDAV_USERNAME}:{CALDAV_PASSWORD}".encode()).decode()
+          request = urllib.request.Request(
+              CALDAV_URL,
+              data=body,
+              method="REPORT",
+              headers={
+                  "Authorization": "Basic " + credentials,
+                  "Content-Type": "application/xml; charset=utf-8",
+                  "Depth": "1",
+                  "User-Agent": "dynacat-caldav-bridge/1.0",
+              },
+          )
+
+          with urllib.request.urlopen(request, timeout=20) as response:
+              document = ET.fromstring(response.read())
+
+          events = []
+          for node in document.findall(".//{urn:ietf:params:xml:ns:caldav}calendar-data"):
+              if node.text:
+                  events.extend(parse_events(node.text, window_start, window_end))
+
+          unique_events = {event["id"]: event for event in events}
+          result = sorted(unique_events.values(), key=lambda event: event["start"])
+          return [event for event in result if datetime.fromisoformat(event["end"]) > now]
+
+
+      def bounded_query_integer(query, name, default, minimum, maximum):
+          raw_value = query.get(name, [str(default)])[0]
+          try:
+              value = int(raw_value)
+          except (TypeError, ValueError) as error:
+              raise ValueError(f"{name} must be an integer") from error
+          return max(minimum, min(value, maximum))
+
+
+      class Handler(BaseHTTPRequestHandler):
+          def do_GET(self):
+              parsed = urlparse(self.path)
+              if parsed.path == "/health":
+                  self.send_json(200, {"status": "ok"})
+                  return
+              if parsed.path != "/events":
+                  self.send_json(404, {"error": "not found"})
+                  return
+
+              try:
+                  query = parse_qs(parsed.query)
+                  days = bounded_query_integer(query, "days", 30, 1, 90)
+                  limit = bounded_query_integer(query, "limit", 8, 1, 50)
+                  events = fetch_events(days)[:limit]
+                  self.send_json(200, {"events": events, "count": len(events)})
+              except ValueError as error:
+                  self.send_json(400, {"error": str(error)})
+              except urllib.error.HTTPError as error:
+                  self.send_json(502, {"error": f"Fastmail returned HTTP {error.code}"})
+              except (ET.ParseError, OSError, RuntimeError) as error:
+                  print(f"CalDAV request failed: {type(error).__name__}: {error}", flush=True)
+                  self.send_json(502, {"error": "CalDAV request failed"})
+
+          def send_json(self, status, payload):
+              encoded = json.dumps(payload, ensure_ascii=False).encode()
+              self.send_response(status)
+              self.send_header("Content-Type", "application/json; charset=utf-8")
+              self.send_header("Content-Length", str(len(encoded)))
+              self.end_headers()
+              self.wfile.write(encoded)
+
+          def log_message(self, format_string, *args):
+              print(f"{self.client_address[0]} - {format_string % args}", flush=True)
+
+
+      if __name__ == "__main__":
+          validate_configuration()
+          ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+
+  runtime-env:
+    content: |
+      DYNACAT_AUTH_SECRET=${DYNACAT_AUTH_SECRET}
+      DYNACAT_OIDC_CLIENT_ID=${DYNACAT_OIDC_CLIENT_ID}
+      DYNACAT_OIDC_CLIENT_SECRET=${DYNACAT_OIDC_CLIENT_SECRET}
+      SONARR_API_KEY=${SONARR_API_KEY}
+      RADARR_API_KEY=${RADARR_API_KEY}
+      FRESHRSS_UNREAD_FEED_URL=${FRESHRSS_UNREAD_FEED_URL}
+      FORGEJO_TOKEN=${FORGEJO_TOKEN}
+      GRIDTIME_API_KEY=${GRIDTIME_API_KEY}
+      PAPERLESS_API_TOKEN=${PAPERLESS_API_TOKEN}
+      KARAKEEP_API_KEY=${KARAKEEP_API_KEY}
+
+  dynacat:
+    content: |
+      server:
+        assets-path: /app/assets
+        cache-dir: /app/data/cache
+        db-path: /app/data/dynacat.db
+        proxied: true
+
+      auth:
+        secret-key: $${DYNACAT_AUTH_SECRET}
+        disable-password: true
+        auto-redirect-oidc: true
+        oidc:
+          issuer-url: $${DYNACAT_OIDC_ISSUER_URL}
+          client-id: $${DYNACAT_OIDC_CLIENT_ID}
+          client-secret: $${DYNACAT_OIDC_CLIENT_SECRET}
+          redirect-url: $${DYNACAT_OIDC_REDIRECT_URL}
+          scopes:
+            - openid
+            - profile
+            - email
+
+      document:
+        head: |
+          <script defer src="/assets/localize-de.js?v=20260909-3"></script>
+
+      branding:
+        hide-footer: true
+        app-background-color: "#282a36"
+
+      theme:
+        # Note: assets are cached by the browser, changes to the CSS file
+        # will not be reflected until the browser cache is cleared (Ctrl+F5)
+        background-color: 231 15 18
+        primary-color: 265 89 78
+        positive-color: 135 94 65
+        negative-color: 0 100 67
+        contrast-multiplier: 1.1
+        text-saturation-multiplier: 0.35
+        disable-picker: true
+        custom-css-file: /assets/user.css
+
+      pages:
+        # It's not necessary to create a new file for each page and include it, you can simply
+        # put its contents here, though multiple pages are easier to manage when separated
+        - $$include: home.yml
+        - $$include: services.yml
+
+  home:
+    content: |
+      - name: Start
+        slug: home
+        name-icon: mdi:home
+        width: wide
+        columns:
+          - size: small
+            widgets:
+              - type: calendar
+                title: Kalender
+                first-day-of-week: monday
+                update-interval: 15m
+                hosts:
+                  - url: sonarr:https://sonarr.zech.co
+                    token: $${SONARR_API_KEY}
+                  - url: radarr:https://radarr.zech.co
+                    token: $${RADARR_API_KEY}
+              - type: custom-api
+                title: Termine
+                title-url: https://app.fastmail.com/calendar/
+                cache: 5m
+                update-interval: 5m
+                url: http://caldav-bridge:8090/events?days=30&limit=8
+                template: |
+                  {{ if .JSON.Array "events" }}
+                  <ul class="list list-gap-10">
+                  {{ range .JSON.Array "events" }}
+                    <li>
+                      <div class="flex justify-between gap-10">
+                        {{ if .String "url" }}
+                        <a class="size-h4 color-highlight text-truncate" href="{{ .String "url" }}" target="_blank" rel="noreferrer">{{ .String "title" }}</a>
+                        {{ else }}
+                        <span class="size-h4 color-highlight text-truncate">{{ .String "title" }}</span>
+                        {{ end }}
+                        <span class="size-h6 color-primary" style="white-space: nowrap;">{{ .String "dateLabel" }}</span>
+                      </div>
+                      <div class="flex justify-between gap-10 size-h6 color-paragraph">
+                        <span class="text-truncate">{{ if .String "location" }}{{ .String "location" }}{{ else }}Fastmail{{ end }}</span>
+                        <span style="white-space: nowrap;">{{ .String "timeLabel" }}</span>
+                      </div>
+                    </li>
+                  {{ end }}
+                  </ul>
+                  {{ else }}
+                  <p class="dashboard-empty-state">Keine Termine in den nächsten 30 Tagen.</p>
+                  {{ end }}
+              - type: to-do
+                title: Aufgaben
+                id: personal
+                storage: server
+                collapse-after: 5
+          - size: full
+            widgets:
+              - type: rss
+                title: RSS
+                title-url: https://rss.zech.co
+                css-class: dashboard-refreshable
+                limit: 20
+                collapse-after: 6
+                cache: 30s
+                update-interval: 30s
+                feeds:
+                  - url: $${FRESHRSS_UNREAD_FEED_URL}
+                    title: Alle ungelesenen Artikel
+              - type: custom-api
+                title: Offene Pull Requests
+                title-url: https://git.zech.co/adrianzech/docker/pulls
+                css-class: dashboard-refreshable
+                cache: 5m
+                update-interval: 5m
+                url: https://git.zech.co/api/v1/repos/adrianzech/docker/pulls?state=open
+                headers:
+                  Authorization: token $${FORGEJO_TOKEN}
+                  Accept: application/json
+                template: |
+                  <button type="button" class="dashboard-widget-refresh" title="Jetzt aktualisieren" aria-label="Jetzt aktualisieren">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20 7v5h-5"></path><path d="M4 17v-5h5"></path><path d="M6.1 9a7 7 0 0 1 11.2-2.1L20 9"></path><path d="M17.9 15a7 7 0 0 1-11.2 2.1L4 15"></path>
+                    </svg>
+                  </button>
+                  {{ if ne .Response.StatusCode 200 }}
+                  <p class="size-h4 color-negative">Forgejo API nicht verfügbar (HTTP {{ .Response.StatusCode }}).</p>
+                  {{ else if .JSON.Array "" }}
+                  <ul class="list list-gap-10">
+                  {{ range .JSON.Array "" }}
+                    <li>
+                      <a class="size-h4 color-highlight block text-truncate" href="{{ .String "html_url" }}" target="_blank" rel="noreferrer">#{{ .Int "number" }} · {{ .String "title" }}</a>
+                      <div class="size-h6 color-paragraph">{{ .String "user.login" }}</div>
+                    </li>
+                  {{ end }}
+                  </ul>
+                  {{ else }}
+                  <p class="dashboard-empty-state">Keine offenen Pull Requests.</p>
+                  {{ end }}
+              - type: custom-api
+                title: Paperless Inbox
+                title-url: https://paperless.zech.co/documents?is_in_inbox=true
+                css-class: dashboard-refreshable
+                cache: 30s
+                update-interval: 30s
+                url: https://paperless.zech.co/api/documents/?is_in_inbox=true&ordering=-added&page_size=6
+                headers:
+                  Authorization: Token $${PAPERLESS_API_TOKEN}
+                  Accept: application/json; version=10
+                template: |
+                  <button type="button" class="dashboard-widget-refresh" title="Jetzt aktualisieren" aria-label="Jetzt aktualisieren">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20 7v5h-5"></path><path d="M4 17v-5h5"></path><path d="M6.1 9a7 7 0 0 1 11.2-2.1L20 9"></path><path d="M17.9 15a7 7 0 0 1-11.2 2.1L4 15"></path>
+                    </svg>
+                  </button>
+                  {{ if or (eq .Response.StatusCode 401) (eq .Response.StatusCode 403) }}
+                  <p class="size-h4 color-negative">Paperless-Zugriff verweigert. API-Token prüfen.</p>
+                  {{ else if ne .Response.StatusCode 200 }}
+                  <p class="size-h4 color-negative">Paperless API nicht verfügbar (HTTP {{ .Response.StatusCode }}).</p>
+                  {{ else }}
+                  {{ if .JSON.Array "results" }}
+                  <ul class="list list-gap-10">
+                  {{ range .JSON.Array "results" }}
+                    {{ $$added := .String "added" | parseTime "rfc3339" }}
+                    <li>
+                      <a class="size-h4 color-highlight block text-truncate" href="https://paperless.zech.co/documents/{{ .Int "id" }}/details" target="_blank" rel="noreferrer">{{ .String "title" }}</a>
+                      <div class="size-h6 color-paragraph">Hinzugefügt am {{ $$added.Local | formatTime "02.01.2006 · 15:04" }}</div>
+                    </li>
+                  {{ end }}
+                  </ul>
+                  {{ else }}
+                  <p class="dashboard-empty-state">Die Paperless-Inbox ist leer.</p>
+                  {{ end }}
+                  {{ end }}
+              - type: custom-api
+                title: Karakeep Unsortiert
+                title-url: https://karakeep.zech.co/dashboard/lists/bwph8z8zgyz9g13cw00chhvj
+                css-class: dashboard-refreshable
+                cache: 30s
+                update-interval: 30s
+                url: https://karakeep.zech.co/api/v1/lists/bwph8z8zgyz9g13cw00chhvj/bookmarks?limit=6&sortOrder=desc&includeContent=false
+                headers:
+                  Authorization: Bearer $${KARAKEEP_API_KEY}
+                  Accept: application/json
+                template: |
+                  <button type="button" class="dashboard-widget-refresh" title="Jetzt aktualisieren" aria-label="Jetzt aktualisieren">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20 7v5h-5"></path><path d="M4 17v-5h5"></path><path d="M6.1 9a7 7 0 0 1 11.2-2.1L20 9"></path><path d="M17.9 15a7 7 0 0 1-11.2 2.1L4 15"></path>
+                    </svg>
+                  </button>
+                  {{ if eq .Response.StatusCode 401 }}
+                  <p class="size-h4 color-negative">Karakeep-Zugriff verweigert. API-Key prüfen.</p>
+                  {{ else if eq .Response.StatusCode 404 }}
+                  <p class="size-h4 color-negative">Die Karakeep-Liste „Unsortiert“ wurde nicht gefunden.</p>
+                  {{ else if ne .Response.StatusCode 200 }}
+                  <p class="size-h4 color-negative">Karakeep API nicht verfügbar (HTTP {{ .Response.StatusCode }}).</p>
+                  {{ else if .JSON.Array "bookmarks" }}
+                  <ul class="list list-gap-10">
+                  {{ range .JSON.Array "bookmarks" }}
+                    {{ $$type := .String "content.type" }}
+                    {{ $$title := .String "title" }}
+                    {{ if not $$title }}
+                      {{ if eq $$type "link" }}
+                        {{ $$title = .String "content.title" }}
+                        {{ if not $$title }}{{ $$title = .String "content.url" }}{{ end }}
+                      {{ else if eq $$type "text" }}
+                        {{ $$title = .String "content.text" }}
+                      {{ else if eq $$type "asset" }}
+                        {{ $$title = .String "content.fileName" }}
+                      {{ end }}
+                    {{ end }}
+                    {{ if not $$title }}{{ $$title = "Unbenannter Eintrag" }}{{ end }}
+                    {{ $$href := "https://karakeep.zech.co/dashboard/lists/bwph8z8zgyz9g13cw00chhvj" }}
+                    {{ if and (eq $$type "link") (.String "content.url") }}
+                      {{ $$href = .String "content.url" }}
+                    {{ else if .String "content.sourceUrl" }}
+                      {{ $$href = .String "content.sourceUrl" }}
+                    {{ end }}
+                    {{ $$source := "Karakeep" }}
+                    {{ if eq $$type "link" }}
+                      {{ if .String "content.publisher" }}{{ $$source = .String "content.publisher" }}{{ else }}{{ $$source = .String "content.url" }}{{ end }}
+                    {{ else if eq $$type "text" }}
+                      {{ $$source = "Notiz" }}
+                    {{ else if eq $$type "asset" }}
+                      {{ $$source = "Datei" }}
+                    {{ end }}
+                    {{ $$created := .String "createdAt" | parseTime "rfc3339" }}
+                    <li>
+                      <a class="size-h4 color-highlight block text-truncate" href="{{ $$href }}" target="_blank" rel="noreferrer">{{ $$title }}</a>
+                      <div class="flex justify-between gap-10 size-h6 color-paragraph">
+                        <span class="text-truncate">{{ $$source }}</span>
+                        <span style="white-space: nowrap;">{{ $$created.Local | formatTime "02.01. · 15:04" }}</span>
+                      </div>
+                    </li>
+                  {{ end }}
+                  </ul>
+                  {{ if .JSON.String "nextCursor" }}
+                  <a class="size-h6 color-primary block" style="margin-top: 10px;" href="https://karakeep.zech.co/dashboard/lists/bwph8z8zgyz9g13cw00chhvj" target="_blank" rel="noreferrer">Weitere unsortierte Einträge vorhanden.</a>
+                  {{ end }}
+                  {{ else }}
+                  <p class="dashboard-empty-state">Keine unsortierten Einträge.</p>
+                  {{ end }}
+          - size: small
+            widgets:
+              - type: weather
+                title: Wetter
+                location: Sonntag, Vorarlberg, Austria
+                units: metric
+                hour-format: 24h
+                show-area-name: true
+              - type: custom-api
+                title: Motorsport
+                title-url: https://gridtime.zech.co
+                frameless: true
+                cache: 1h
+                update-interval: 1h
+                template: |
+                  {{- define "gridtime-weekday" -}}
+                    {{- $$day := . | formatTime "Mon" -}}
+                    {{- if eq $$day "Mon" -}}Mo
+                    {{- else if eq $$day "Tue" -}}Di
+                    {{- else if eq $$day "Wed" -}}Mi
+                    {{- else if eq $$day "Thu" -}}Do
+                    {{- else if eq $$day "Fri" -}}Fr
+                    {{- else if eq $$day "Sat" -}}Sa
+                    {{- else -}}So
+                    {{- end -}}
+                  {{- end -}}
+                  {{- define "gridtime-session-name" -}}
+                    {{- if or (eq . "Practice 1") (eq . "FP1") -}}Training 1
+                    {{- else if or (eq . "Practice 2") (eq . "FP2") -}}Training 2
+                    {{- else if eq . "Practice 3" -}}Training 3
+                    {{- else if or (eq . "Free Practice") (eq . "Free Practice Nr. 1") -}}Freies Training 1
+                    {{- else if eq . "Free Practice Nr. 2" -}}Freies Training 2
+                    {{- else if eq . "Practice" -}}Training
+                    {{- else if or (eq . "Qualifying Nr. 1") (eq . "Q1") -}}Qualifying 1
+                    {{- else if or (eq . "Qualifying Nr. 2") (eq . "Q2") -}}Qualifying 2
+                    {{- else if eq . "Tissot Sprint" -}}Sprint
+                    {{- else if eq . "Warm Up" -}}Warm-up
+                    {{- else if or (eq . "Race") (eq . "Grand Prix") -}}Rennen
+                    {{- else -}}{{ . }}
+                    {{- end -}}
+                  {{- end -}}
+                  {{
+                    $$overview := newRequest "https://gridtime.zech.co/api/weekend-overview"
+                      | withParameter "year" (now | formatTime "2006")
+                      | withParameter "windowStart" (now | formatTime "dateonly")
+                      | withParameter "windowEnd" (offsetNow "720h" | formatTime "dateonly")
+                      | withHeader "X-API-Key" "$${GRIDTIME_API_KEY}"
+                      | getResponse
+                  }}
+                  {{ if eq $$overview.Response.StatusCode 200 }}
+                    {{ $$shownF1 := false }}
+                    {{ $$shownMotoGP := false }}
+                    <ul class="list list-gap-10">
+                    {{ range $$overview.JSON.Array "member" }}
+                      {{ if and (not $$shownF1) (eq (.String "series.code") "F1") }}
+                        {{ $$shownF1 = true }}
+                        <li style="padding: 12px; border: 1px solid var(--color-widget-content-border); border-radius: var(--border-radius); background: var(--color-widget-background);">
+                          <div class="flex justify-between items-center gap-10">
+                            <span class="size-h6" style="color: #ff3b30; font-weight: 700; letter-spacing: 0.08em;">FORMULA 1</span>
+                            <span class="size-h6 color-paragraph">Runde {{ .Int "event.roundNumber" }}</span>
+                          </div>
+                          <a class="size-h3 color-highlight block text-truncate margin-top-3" href="{{ .String "event.sourceUrl" }}" target="_blank" rel="noreferrer">
+                            {{ .String "event.name" }}
+                          </a>
+                          <div class="size-h6 color-paragraph text-truncate">{{ .String "event.location" }}</div>
+                          <ul class="list list-gap-2" style="margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--color-widget-content-border);">
+                          {{ range .Array "sessions" }}
+                            {{ $$start := .String "startsAt" | parseTime "rfc3339" }}
+                            <li class="flex justify-between gap-10 size-h6">
+                              <span>{{ template "gridtime-session-name" (.String "name") }}</span>
+                              <span class="color-paragraph" style="white-space: nowrap;">{{ template "gridtime-weekday" $$start.Local }}, {{ $$start.Local | formatTime "02.01. · 15:04" }}</span>
+                            </li>
+                          {{ end }}
+                          </ul>
+                        </li>
+                      {{ end }}
+                    {{ end }}
+                    {{ range $$overview.JSON.Array "member" }}
+                      {{ if and (not $$shownMotoGP) (eq (.String "series.code") "MGP") }}
+                        {{ $$shownMotoGP = true }}
+                        <li style="padding: 12px; border: 1px solid var(--color-widget-content-border); border-radius: var(--border-radius); background: var(--color-widget-background);">
+                          <div class="flex justify-between items-center gap-10">
+                            <span class="size-h6" style="color: #ff7a3d; font-weight: 700; letter-spacing: 0.08em;">MOTOGP</span>
+                            <span class="size-h6 color-paragraph">Runde {{ .Int "event.roundNumber" }}</span>
+                          </div>
+                          <a class="size-h3 color-highlight block text-truncate margin-top-3" href="{{ .String "event.sourceUrl" }}" target="_blank" rel="noreferrer">
+                            {{ .String "event.name" }}
+                          </a>
+                          <div class="size-h6 color-paragraph text-truncate">{{ .String "event.location" }}</div>
+                          <ul class="list list-gap-2" style="margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--color-widget-content-border);">
+                          {{ range .Array "sessions" }}
+                            {{ $$start := .String "startsAt" | parseTime "rfc3339" }}
+                            <li class="flex justify-between gap-10 size-h6">
+                              <span style="white-space: nowrap;">{{ template "gridtime-session-name" (.String "name") }}</span>
+                              <span class="color-paragraph" style="white-space: nowrap;">{{ template "gridtime-weekday" $$start.Local }}, {{ $$start.Local | formatTime "02.01. · 15:04" }}</span>
+                            </li>
+                          {{ end }}
+                          </ul>
+                        </li>
+                      {{ end }}
+                    {{ end }}
+                    </ul>
+                    {{ if and (not $$shownF1) (not $$shownMotoGP) }}
+                      <p class="dashboard-empty-state">Keine F1- oder MotoGP-Termine in den nächsten 30 Tagen.</p>
+                    {{ end }}
+                  {{ else }}
+                    <p class="size-h4 color-negative">Gridtime konnte nicht geladen werden.</p>
+                  {{ end }}
+
+  services:
+    content: |
+      - name: Dienste
+        slug: services
+        name-icon: mdi:server
+        width: wide
+        columns:
+          - size: full
+            widgets:
+              - type: bookmarks
+                title: Homelab-Dienste
+                groups:
+                  - title: Infrastruktur
+                    links:
+                      - { title: Traefik, url: https://traefik.zech.co, description: Reverse-Proxy- und TLS-Verwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/traefik.svg }
+                      - { title: Authentik, url: https://sso.zech.co, description: Zentrale Anmeldung und Identitätsverwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/authentik.svg }
+                      - { title: Komodo, url: https://komodo.zech.co, description: Deployment- und Serververwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/komodo.svg }
+                      - { title: Cicada, url: https://cicada.zech.co, description: Zentrale Verwaltung von Secrets und Konfigurationen, icon: https://docs.mogh.tech/cicada/img/cicada-silhouette.svg }
+                      - { title: Launchpad, url: https://launchpad.zech.co, description: Installation und Deployment von Stacks, icon: https://launchpad.zech.co/favicon.svg }
+                  - title: Hardware & Netzwerk
+                    links:
+                      - { title: Proxmox, url: https://pve.local.zech.co:8006, description: Virtualisierung und Containerverwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/proxmox.svg }
+                      - { title: OPNsense, url: https://fw.local.zech.co:4444, description: Firewall- und Netzwerkverwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/opnsense.svg }
+                      - { title: Unraid, url: https://nas.local.zech.co, description: NAS und Docker-Host, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/unraid.svg }
+                      - { title: iLO, url: https://nas.local.zech.co, description: Server-Fernverwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/hewlett-packard-enterprise.svg }
+                  - title: Monitoring
+                    links:
+                      - { title: Healthchecks, url: https://healthchecks.zech.co, description: Überwachung geplanter Aufgaben, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/healthchecks.svg }
+                      - { title: Grafana, url: https://grafana.zech.co, description: Monitoring-Dashboards und Analysen, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/grafana.svg }
+                      - { title: Beszel, url: https://beszel.zech.co, description: Schlanke Serverüberwachung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/beszel.svg }
+                  - title: Medien
+                    links:
+                      - { title: Seerr, url: https://seerr.zech.co, description: Medienwünsche und Entdeckung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/seerr.svg }
+                      - { title: Sonarr, url: https://sonarr.zech.co, description: Serienverwaltung und Downloads, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/sonarr.svg }
+                      - { title: Radarr, url: https://radarr.zech.co, description: Filmverwaltung und Downloads, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/radarr.svg }
+                      - { title: Prowlarr, url: https://prowlarr.zech.co, description: Indexer-Verwaltung für Medienanwendungen, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/prowlarr.svg }
+                      - { title: Bazarr, url: https://bazarr.zech.co, description: Untertitelverwaltung für Medien, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/bazarr.svg }
+                      - { title: SABnzbd, url: https://sabnzbd.zech.co, description: Usenet-Downloadclient, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/sabnzbd.svg }
+                      - { title: Tracearr, url: https://tracearr.zech.co, description: Analysen für Arr-Anwendungen, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/tracearr.svg }
+                      - { title: Jellyfin, url: https://jellyfin.zech.co, description: Medienserver für Filme, Serien und Musik, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/jellyfin.svg }
+                      - { title: Profilarr, url: https://profilarr.zech.co, description: Qualitätsprofile für Arr-Anwendungen, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/profilarr.svg }
+                  - title: Produktivität
+                    links:
+                      - { title: Nextcloud, url: https://cloud.zech.co, description: Dateien, Kalender und Zusammenarbeit, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/nextcloud.svg }
+                      - { title: Paperless-ngx, url: https://paperless.zech.co, description: Dokumentenarchiv und Volltextsuche, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/paperless-ngx.svg }
+                      - { title: FreshRSS, url: https://rss.zech.co, description: RSS-Feeds lesen und verwalten, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/freshrss.svg }
+                      - { title: Karakeep, url: https://karakeep.zech.co, description: Lesezeichen und Wissenssammlung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/karakeep.svg }
+                      - { title: BentoPDF, url: https://pdf.zech.co, description: Werkzeuge zur PDF-Bearbeitung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/bentopdf.svg }
+                      - { title: IT Tools, url: https://tools.zech.co, description: Praktische Werkzeuge für IT-Aufgaben, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/it-tools.svg }
+                      - { title: Forgejo, url: https://git.zech.co, description: Git-Repositorys und Softwareentwicklung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/forgejo.svg }
+                      - { title: Wiki.js, url: https://wiki.zech.co, description: Wiki und Wissensdatenbank, icon: https://api.iconify.design/mdi/book-open-page-variant.svg }
+                  - title: Persönlich
+                    links:
+                      - { title: Immich, url: https://photos.zech.co, description: Foto- und Videoverwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/immich.svg }
+                      - { title: SparkyFitness, url: https://health.zech.co, description: Fitness- und Gesundheitstracking, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/png/sparkyfitness.png }
+                      - { title: UniFi, url: https://unifi.zech.co, description: WLAN- und Netzwerkverwaltung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/ubiquiti-unifi.svg }
+                      - { title: Home Assistant, url: https://home.zech.co, description: Hausautomatisierung und Smart Home, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/home-assistant.svg }
+                      - { title: Dawarich, url: https://dawarich.zech.co, description: Persönlicher Standortverlauf, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/dawarich.svg }
+                      - { title: TeslaMate, url: https://teslamate.zech.co, description: Tesla-Fahrzeugdaten und Fahrten, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/teslamate.svg }
+                      - { title: TeslaMate Grafana, url: https://teslamate-grafana.zech.co, description: TeslaMate-Analysen und Dashboards, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/grafana.svg }
+                      - { title: Norish, url: https://norish.zech.co, description: Ernährung und Essensplanung, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/norish.svg }
+                  - title: Werkzeuge
+                    links:
+                      - { title: ChangeDetection, url: https://change.zech.co, description: Änderungen auf Webseiten überwachen, icon: https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/changedetection.svg }
+
+  user-css:
+    content: |
+      :root {
+        --border-radius: 7px;
+        --color-background: #282a36;
+        --color-widget-background-hsl-values: 232, 14%, 21%;
+        --color-widget-background: #2f3140;
+        --color-widget-content-border: #44475a;
+        --color-widget-background-highlight: #383a4d;
+        --color-separator: #44475a;
+        --color-popover-background: #282a36;
+        --color-popover-border: #6272a4;
+        --color-progress-border: #6272a4;
+        --color-progress-value: #bd93f9;
+        --color-vertical-progress-value: #bd93f9;
+        --color-graph-gridlines: #44475a;
+        --color-primary: #bd93f9;
+        --color-positive: #50fa7b;
+        --color-negative: #ff5555;
+        --color-text-highlight: #f8f8f2;
+        --color-text-paragraph: #e2e2e9;
+        --color-text-base: #b4b5c6;
+        --color-text-base-muted: #b4b5c6;
+        --color-text-subdue: #6272a4;
+      }
+
+      ::selection {
+        color: #282a36;
+        background: #bd93f9;
+      }
+
+      .dashboard-empty-state {
+        margin: 0;
+        color: var(--color-text-paragraph);
+        font-size: var(--font-size-h4);
+        line-height: 1.5;
+      }
+
+      .dashboard-refreshable {
+        position: relative;
+      }
+
+      .dashboard-widget-refresh {
+        position: absolute;
+        top: 0;
+        right: calc(var(--widget-content-horizontal-padding) + 1px);
+        z-index: 1;
+        display: inline-flex;
+        width: 1.8rem;
+        height: 1.8rem;
+        padding: 0.3rem;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        color: var(--color-text-base);
+        background: transparent;
+        border: 0;
+        border-radius: var(--border-radius);
+        cursor: pointer;
+        transition: color 150ms ease, background-color 150ms ease, opacity 150ms ease;
+      }
+
+      .dashboard-widget-refresh:hover {
+        color: var(--color-primary);
+        background: var(--color-widget-background-highlight);
+      }
+
+      .dashboard-widget-refresh:focus-visible {
+        color: var(--color-primary);
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+      }
+
+      .dashboard-widget-refresh:disabled {
+        opacity: 0.7;
+        cursor: wait;
+      }
+
+      .dashboard-widget-refresh svg {
+        width: 100%;
+        height: 100%;
+      }
+
+      .dashboard-widget-refresh.is-refreshing svg {
+        animation: dashboard-refresh-spin 800ms linear infinite;
+      }
+
+      @keyframes dashboard-refresh-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .dashboard-widget-refresh.is-refreshing svg {
+          animation: none;
+        }
+      }
+
+      .widget-type-monitor .color-negative {
+        font-weight: 600;
+      }
+
+      .widget-type-monitor .monitor-site-response-time,
+      .widget-type-monitor .monitor-site-response-time-compact {
+        display: none;
+      }
+
+      .widget-type-to-do input,
+      .widget-type-todo input {
+        min-width: 0;
+      }
+
+  localize-de:
+    content: |
+      (() => {
+        "use strict";
+
+        const calendarText = new Map([
+          ["January", "Januar"],
+          ["February", "Februar"],
+          ["March", "März"],
+          ["April", "April"],
+          ["May", "Mai"],
+          ["June", "Juni"],
+          ["July", "Juli"],
+          ["August", "August"],
+          ["September", "September"],
+          ["October", "Oktober"],
+          ["November", "November"],
+          ["December", "Dezember"],
+          ["Mo", "Mo"],
+          ["Tu", "Di"],
+          ["We", "Mi"],
+          ["Th", "Do"],
+          ["Fr", "Fr"],
+          ["Sa", "Sa"],
+          ["Su", "So"],
+        ]);
+
+        const weatherText = new Map([
+          ["Clear Sky", "Klarer Himmel"],
+          ["Mainly Clear", "Überwiegend klar"],
+          ["Partly Cloudy", "Teilweise bewölkt"],
+          ["Overcast", "Bedeckt"],
+          ["Fog", "Nebel"],
+          ["Rime Fog", "Reifnebel"],
+          ["Drizzle", "Nieselregen"],
+          ["Rain", "Regen"],
+          ["Moderate Rain", "Mäßiger Regen"],
+          ["Heavy Rain", "Starker Regen"],
+          ["Freezing Rain", "Gefrierender Regen"],
+          ["Snow", "Schnee"],
+          ["Moderate Snow", "Mäßiger Schneefall"],
+          ["Heavy Snow", "Starker Schneefall"],
+          ["Snow Grains", "Schneegriesel"],
+          ["Thunderstorm", "Gewitter"],
+        ]);
+
+        const exactText = new Map([
+          ["Show more", "Mehr anzeigen"],
+          ["Show less", "Weniger anzeigen"],
+          ["Add task", "Aufgabe hinzufügen"],
+          ["Add a task", "Aufgabe hinzufügen"],
+          ["No tasks yet.", "Noch keine Aufgaben."],
+          ["No tasks to show.", "Keine Aufgaben vorhanden."],
+          ["Delete task", "Aufgabe löschen"],
+          ["Edit task", "Aufgabe bearbeiten"],
+          ["Online", "Erreichbar"],
+          ["Offline", "Nicht erreichbar"],
+          ["ONLINE", "ERREICHBAR"],
+          ["OFFLINE", "NICHT ERREICHBAR"],
+          ["No error information provided", "Keine Fehlerinformation verfügbar."],
+        ]);
+
+        const exactAttributes = new Map([
+          ["Back to current month", "Zurück zum aktuellen Monat"],
+          ["Previous month", "Vorheriger Monat"],
+          ["Next month", "Nächster Monat"],
+          ["Add task", "Aufgabe hinzufügen"],
+          ["Add a task", "Aufgabe hinzufügen"],
+          ["Delete task", "Aufgabe löschen"],
+          ["Edit task", "Aufgabe bearbeiten"],
+        ]);
+
+        const boundRefreshButtons = new WeakSet();
+
+        function createWidgetRefreshButton() {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "dashboard-widget-refresh";
+          button.title = "Jetzt aktualisieren";
+          button.setAttribute("aria-label", "Jetzt aktualisieren");
+          button.innerHTML = `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 7v5h-5"></path><path d="M4 17v-5h5"></path><path d="M6.1 9a7 7 0 0 1 11.2-2.1L20 9"></path><path d="M17.9 15a7 7 0 0 1-11.2 2.1L4 15"></path>
+            </svg>
+          `;
+          return button;
+        }
+
+        function replaceTextNodes(root, replacements) {
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          let node;
+          while ((node = walker.nextNode())) {
+            const value = node.nodeValue.trim();
+            if (!replacements.has(value)) continue;
+            node.nodeValue = node.nodeValue.replace(value, replacements.get(value));
+          }
+        }
+
+        function localizeCalendar(root) {
+          root.querySelectorAll(".widget-type-calendar").forEach((widget) => {
+            replaceTextNodes(widget, calendarText);
+            widget.querySelectorAll("[title]").forEach((element) => {
+              if (exactAttributes.has(element.title)) {
+                element.title = exactAttributes.get(element.title);
+              }
+            });
+          });
+        }
+
+        function localizeWeather(root) {
+          root.querySelectorAll(".widget-type-weather").forEach((widget) => {
+            replaceTextNodes(widget, weatherText);
+            widget.querySelectorAll(".size-h4.text-center").forEach((element) => {
+              element.textContent = element.textContent.replace(/^Feels like\s+/, "Gefühlt ");
+            });
+            widget.querySelectorAll(".location-icon + div").forEach((element) => {
+              element.textContent = element.textContent.replace(/, Austria$$/, ", Österreich");
+            });
+          });
+        }
+
+        function localizeRssEmptyState(root) {
+          root.querySelectorAll(".widget-type-rss .widget-content li:only-child").forEach((element) => {
+            if (element.textContent.trim() !== "No items were returned from the feeds.") return;
+            element.textContent = "Keine ungelesenen Artikel.";
+            element.classList.add("dashboard-empty-state");
+          });
+        }
+
+        function localizeInteractiveWidgets(root) {
+          root.querySelectorAll(".widget-type-to-do input, .widget-type-to-do textarea, .widget-type-todo input, .widget-type-todo textarea").forEach((element) => {
+            if (element.placeholder === "Add a task") element.placeholder = "Aufgabe hinzufügen…";
+          });
+
+          root.querySelectorAll(".widget-type-to-do [title], .widget-type-to-do [aria-label], .widget-type-todo [title], .widget-type-todo [aria-label]").forEach((element) => {
+            for (const attribute of ["title", "aria-label"]) {
+              if (!element.hasAttribute(attribute)) continue;
+              const value = element.getAttribute(attribute);
+              if (exactAttributes.has(value)) element.setAttribute(attribute, exactAttributes.get(value));
+            }
+          });
+        }
+
+        function setupWidgetRefreshButtons(root) {
+          root.querySelectorAll(".dashboard-refreshable").forEach((widget) => {
+            let button = widget.querySelector(".dashboard-widget-refresh");
+            if (!button) {
+              const header = widget.querySelector(".widget-header");
+              if (!header) return;
+              button = createWidgetRefreshButton();
+              header.append(button);
+            }
+
+            if (boundRefreshButtons.has(button)) return;
+            boundRefreshButtons.add(button);
+
+            button.addEventListener("click", async () => {
+              const currentWidget = button.closest(".dashboard-refreshable");
+              const widgetId = currentWidget?.dataset.widgetId;
+              if (!widgetId || typeof window.dynacatRefreshWidget !== "function") return;
+
+              button.disabled = true;
+              button.classList.add("is-refreshing");
+              button.setAttribute("aria-busy", "true");
+
+              try {
+                await window.dynacatRefreshWidget(widgetId);
+              } catch (error) {
+                console.error("Widget konnte nicht aktualisiert werden:", error);
+              } finally {
+                button.disabled = false;
+                button.classList.remove("is-refreshing");
+                button.removeAttribute("aria-busy");
+              }
+            });
+          });
+        }
+
+        function localize(root = document) {
+          document.documentElement.lang = "de";
+          localizeCalendar(root);
+          localizeWeather(root);
+          localizeRssEmptyState(root);
+          localizeInteractiveWidgets(root);
+          setupWidgetRefreshButtons(root);
+          replaceTextNodes(root, exactText);
+
+          root.querySelectorAll(".widget-error-header .color-negative").forEach((element) => {
+            if (element.textContent.trim() === "ERROR") element.textContent = "FEHLER";
+          });
+        }
+
+        function start() {
+          localize();
+
+          let scheduled = false;
+          new MutationObserver(() => {
+            if (scheduled) return;
+            scheduled = true;
+            requestAnimationFrame(() => {
+              scheduled = false;
+              localize();
+            });
+          }).observe(document.body, { childList: true, subtree: true, characterData: true });
+        }
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", start, { once: true });
+        } else {
+          start();
+        }
+      })();

@@ -1,0 +1,5 @@
+external_secrets:
+  DATABASE_PASSWORD: op://Docker/Speedtest Tracker/DATABASE_PASSWORD
+  APP_KEY: op://Docker/Speedtest Tracker/APP_KEY
+  MAIL_USERNAME: op://Docker/Speedtest Tracker/MAIL_USERNAME
+  MAIL_PASSWORD: op://Docker/Speedtest Tracker/MAIL_PASSWORD
