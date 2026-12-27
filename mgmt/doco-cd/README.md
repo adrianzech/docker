@@ -2,13 +2,14 @@
 
 Läuft auf `mgmt`, liest `main` alle drei Minuten und deployt über SSH auf die Zielserver. doco-cd ersetzt sich selbst, sobald sich `compose.yaml` auf `main` ändert. Startet die neue Version nicht, läuft die alte weiter, und der nächste Versuch folgt erst mit dem nächsten Commit.
 
-Der Docker-Zugriff kommt aus `bootstrap/docker-socket-proxy`. Dieser Stack muss vorher laufen.
+Der Docker-Zugriff kommt aus `bootstrap/docker-socket-proxy`. Secrets liest doco-cd aus `mgmt/onepassword-connect`. Beide Stacks müssen vor dem ersten Start laufen.
 
 ## Required values
 
 | Variable | Value | Generate |
 | --- | --- | --- |
 | `id_ed25519` | Privater SSH-Schlüssel unter `/opt/docker/appdata/doco-cd/ssh/` auf `mgmt` | Schritt 1 |
+| `connect-token` | Connect-Token mit Lesezugriff auf den Tresor `Docker` unter `/opt/docker/appdata/doco-cd/` auf `mgmt`, Eigentümer `root`, Modus `600` | 1Password |
 
 Die öffentlichen Hostkeys stehen in `known_hosts`, die Docker-Contexts in `contexts/`. Beide müssen eigene Dateien bleiben: In 0.145.1 fehlen einem Nachfolger Inhalte, die mit `content` direkt in `compose.yaml` stehen ([Fehler 2380](https://github.com/kimdre/doco-cd/issues/2380)). Bei Forgejo müssen alle Schlüsseltypen aus der Ausgabe eingetragen sein. Steht nur `ssh-ed25519` drin, kann doco-cd mit `knownhosts: key mismatch` abbrechen.
 
@@ -53,11 +54,11 @@ ssh-keyscan -t ed25519 10.0.40.100
 
 ### 5. Starten
 
-Nur beim ersten Start oder nach einem Ausfall nötig. `compose.yaml`, `known_hosts` und den Ordner `contexts` vorher nach `/opt/docker/appdata/doco-cd/` auf `mgmt` kopieren.
+Nur beim ersten Start oder nach einem Ausfall nötig. `compose.yaml`, `known_hosts` und den Ordner `contexts` vorher nebeneinander nach `/opt/bootstrap/doco-cd/` auf `mgmt` kopieren.
 
 ```sh
 docker volume create doco-cd_data
-sudo docker compose -f /opt/docker/appdata/doco-cd/compose.yaml up -d --wait
+sudo docker compose -f /opt/bootstrap/doco-cd/compose.yaml up -d --wait
 ```
 
 ## Betrieb
