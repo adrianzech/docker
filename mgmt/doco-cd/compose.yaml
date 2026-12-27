@@ -38,14 +38,10 @@ services:
 
 configs:
   known-hosts:
-    content: |
-      [git.zech.co]:2222 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCzUKbG6fxWEJaZgA9BcJbl2JvPOtYYET9XhFazIlbbwNVrcBvm5W4uz+4s5tIonrFLDr/6BbmXNd5Uhu8Hhc9Vr52iAbhL5c9hXbsz36gMbsulFu8497BAeFBr0DsRJR/O8oGgLuZHKJUZ4/BY+5KopksXpOgkYkZ7Ivgm4ADBcQRKASmNVpJxSWAjL1EdRZecLLegfgZJGlYu2Em7dOZKtMftNeBhjO5XvvS4tC6YNckn0munEUtJrzCtKgT0MfWnfEX9Gb642GwwGnKgUqDqRBDLqY+JNgFT7vZrUUGTC7mqqwHgmcb5gboVjkkMJJ4aika6JIuXkFcmY9XYICKfucXIWVHDkxUEzw9nRTkkcOgXiRMK/CBI8N33NetgaHFzgbMZsF4At/BeMkaa4RaqG7PgR45j4lcfyRZUnh4/lG7SZ6jn7O5yLhqtwwvsvgxk2KN9eCrF5ptdk9SjSLQ/vJ8r/MRqYbFOAU9LhuPztC1bMbFMSdgDjnTmQy+giEM=
-      [git.zech.co]:2222 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBMFfmrcLrOgXLkJXidVI1/3236iQH4OFGYX957rxTTUq3yLua/m9X7zMTfpcxh8V73Z2ewePrtuovjm33IC+tso=
-      [git.zech.co]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKTvrZxRBUMmPtPeHCSWVQfaU6FNd/jMONfJnMlXRbsk
-      10.0.40.100 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIp7Y5iQNSuSL10F529JoPUgXEJV2g66NuA8huHt3OQw
+    file: ./known_hosts
+
   context-apps-dev:
-    content: |
-      {"Name":"apps-dev","Metadata":{},"Endpoints":{"docker":{"Host":"ssh://doco-cd@10.0.40.100","SkipTLSVerify":false}}}
+    file: ./contexts/apps-dev.json
 
 networks:
   egress:

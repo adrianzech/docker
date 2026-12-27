@@ -10,7 +10,7 @@ Der Docker-Zugriff kommt aus `bootstrap/docker-socket-proxy`. Dieser Stack muss 
 | --- | --- | --- |
 | `id_ed25519` | Privater SSH-Schlüssel unter `/opt/docker/appdata/doco-cd/ssh/` auf `mgmt` | Schritt 1 |
 
-Die öffentlichen Hostkeys stehen unter `known-hosts` in `compose.yaml`. Bei Forgejo müssen alle Schlüsseltypen aus der Ausgabe eingetragen sein. Steht nur `ssh-ed25519` drin, kann doco-cd mit `knownhosts: key mismatch` abbrechen.
+Die öffentlichen Hostkeys stehen in `known_hosts`, die Docker-Contexts in `contexts/`. Beide müssen eigene Dateien bleiben: In 0.145.1 fehlen einem Nachfolger Inhalte, die mit `content` direkt in `compose.yaml` stehen ([Fehler 2380](https://github.com/kimdre/doco-cd/issues/2380)). Bei Forgejo müssen alle Schlüsseltypen aus der Ausgabe eingetragen sein. Steht nur `ssh-ed25519` drin, kann doco-cd mit `knownhosts: key mismatch` abbrechen.
 
 ## Einrichtung
 
@@ -44,7 +44,7 @@ Der Schlüssel erlaubt nur den Docker-Zugriff und keine Shell. Docker-Zugriff en
 
 ### 4. Hostkeys eintragen
 
-Auf `mgmt` ausführen, die Fingerprints mit den Servern vergleichen und die Zeilen unter `known-hosts` eintragen.
+Auf `mgmt` ausführen, die Fingerprints mit den Servern vergleichen und die Zeilen in `known_hosts` eintragen.
 
 ```sh
 ssh-keyscan -p 2222 git.zech.co
@@ -53,7 +53,7 @@ ssh-keyscan -t ed25519 10.0.40.100
 
 ### 5. Starten
 
-Nur beim ersten Start oder nach einem Ausfall nötig. `compose.yaml` vorher nach `/opt/docker/appdata/doco-cd/` auf `mgmt` kopieren.
+Nur beim ersten Start oder nach einem Ausfall nötig. `compose.yaml`, `known_hosts` und den Ordner `contexts` vorher nach `/opt/docker/appdata/doco-cd/` auf `mgmt` kopieren.
 
 ```sh
 docker volume create doco-cd_data
@@ -72,7 +72,7 @@ docker compose -p doco-cd exec doco-cd ssh -T doco-cd@10.0.40.100 docker system 
 
 ## Weitere Server
 
-Für jeden Server einen Hostkey und einen Eintrag wie `context-apps-dev` ergänzen. Der Ordnername unter `contexts/meta/` ist der SHA-256 des Namens:
+Für jeden Server einen Hostkey in `known_hosts`, eine Datei wie `contexts/apps-dev.json` und in `compose.yaml` einen Eintrag wie `context-apps-dev` ergänzen. Der Ordnername unter `contexts/meta/` ist der SHA-256 des Namens:
 
 ```sh
 printf %s apps-prod | sha256sum
