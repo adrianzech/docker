@@ -2,7 +2,6 @@ name: doco-cd
 
 services:
   doco-cd:
-    container_name: doco-cd
     image: ghcr.io/kimdre/doco-cd:0.145.1
     restart: unless-stopped
     healthcheck:
@@ -13,6 +12,8 @@ services:
     environment:
       TZ: Europe/Vienna
       DOCKER_SWARM_FEATURES: "false"
+      SELF_UPDATE_ENABLED: "true"
+      SELF_UPDATE_STRATEGY: scale_out
       SSH_PRIVATE_KEY_FILE: /root/.ssh/id_ed25519
       SSH_KNOWN_HOSTS_FILE: /root/.ssh/known_hosts
       POLL_CONFIG: |
@@ -34,31 +35,6 @@ services:
       - no-new-privileges:true
     networks:
       - egress
-    depends_on:
-      socket-proxy:
-        condition: service_healthy
-
-  socket-proxy:
-    container_name: doco-cd-socket-proxy
-    image: tecnativa/docker-socket-proxy:v0.5.0
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "test", "-S", "/socket/docker.sock"]
-      start_period: 5s
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    environment:
-      BIND_CONFIG: unix@/socket/docker.sock mode 600
-      CONTAINERS: 1
-      IMAGES: 1
-      INFO: 1
-      NETWORKS: 1
-      VOLUMES: 1
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - docker-socket:/socket
-    network_mode: none
 
 configs:
   known-hosts:
@@ -76,4 +52,9 @@ networks:
 
 volumes:
   data:
+    name: doco-cd_data
+    external: true
+
   docker-socket:
+    name: docker-socket
+    external: true

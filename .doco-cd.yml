@@ -9,3 +9,14 @@ reconciliation:
 remove_orphans: false
 prune_images: false
 timeout: 10m
+---
+working_dir: mgmt
+auto_discovery:
+  enabled: true
+  depth: 1
+  delete: false
+reconciliation:
+  enabled: false
+remove_orphans: false
+prune_images: false
+timeout: 10m

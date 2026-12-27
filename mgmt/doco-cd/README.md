@@ -1,16 +1,16 @@
 # doco-cd
 
-Läuft auf `mgmt`, liest `main` alle drei Minuten und deployt über SSH auf die Zielserver. Dieser Stack wird von Hand gestartet und aktualisiert, doco-cd verwaltet sich nicht selbst.
+Läuft auf `mgmt`, liest `main` alle drei Minuten und deployt über SSH auf die Zielserver. doco-cd ersetzt sich selbst, sobald sich `compose.yaml` auf `main` ändert. Startet die neue Version nicht, läuft die alte weiter, und der nächste Versuch folgt erst mit dem nächsten Commit.
+
+Der Docker-Zugriff kommt aus `bootstrap/docker-socket-proxy`. Dieser Stack muss vorher laufen.
 
 ## Required values
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `HOSTKEY_FORGEJO` | Öffentliche Hostkeys von `git.zech.co:2222`, eine Zeile je Schlüsseltyp | `ssh-keyscan -p 2222 git.zech.co` |
-| `HOSTKEY_APPS_DEV` | Öffentlicher Hostkey von `10.0.40.100` | `ssh-keyscan -t ed25519 10.0.40.100` |
 | `id_ed25519` | Privater SSH-Schlüssel unter `/opt/docker/appdata/doco-cd/ssh/` auf `mgmt` | Schritt 1 |
 
-Bei Forgejo müssen alle Schlüsseltypen aus der Ausgabe eingetragen sein. Steht nur `ssh-ed25519` drin, kann doco-cd mit `knownhosts: key mismatch` abbrechen.
+Die öffentlichen Hostkeys stehen unter `known-hosts` in `compose.yaml`. Bei Forgejo müssen alle Schlüsseltypen aus der Ausgabe eingetragen sein. Steht nur `ssh-ed25519` drin, kann doco-cd mit `knownhosts: key mismatch` abbrechen.
 
 ## Einrichtung
 
@@ -30,7 +30,7 @@ Im Repository `adrianzech/docker` unter Einstellungen > Deploy-Schlüssel den ö
 
 ### 3. Zugang auf apps-dev anlegen
 
-`PUBLIC_KEY` durch die Zeile aus Schritt 1 ersetzen.
+`PUBLIC_KEY` durch die Zeile aus Schritt 1 ersetzen. Datei und Ordner müssen `doco-cd` gehören, sonst lehnt SSH die Anmeldung ab.
 
 ```sh
 sudo useradd --create-home --shell /bin/sh --groups docker doco-cd
@@ -44,24 +44,31 @@ Der Schlüssel erlaubt nur den Docker-Zugriff und keine Shell. Docker-Zugriff en
 
 ### 4. Hostkeys eintragen
 
-Auf `mgmt` ausführen und die Fingerprints mit den Servern vergleichen. Die Ausgabe ersetzt die Zeilen mit `HOSTKEY_…` in `compose.yaml`.
+Auf `mgmt` ausführen, die Fingerprints mit den Servern vergleichen und die Zeilen unter `known-hosts` eintragen.
 
 ```sh
 ssh-keyscan -p 2222 git.zech.co
 ssh-keyscan -t ed25519 10.0.40.100
 ```
 
-### 5. Verbindung prüfen und starten
+### 5. Starten
 
-`compose.yaml` nach `/opt/docker/appdata/doco-cd/` auf `mgmt` kopieren. Den Git-Checkout unter `/opt/docker` nicht von Hand ändern, sonst bricht die Komodo-Action ab.
+Nur beim ersten Start oder nach einem Ausfall nötig. `compose.yaml` vorher nach `/opt/docker/appdata/doco-cd/` auf `mgmt` kopieren.
 
 ```sh
-sudo docker compose -f /opt/docker/appdata/doco-cd/compose.yaml up -d
-docker exec doco-cd ssh -T doco-cd@10.0.40.100 docker system dial-stdio </dev/null; echo $?
-docker logs -f doco-cd
+docker volume create doco-cd_data
+sudo docker compose -f /opt/docker/appdata/doco-cd/compose.yaml up -d --wait
 ```
 
-Der zweite Befehl muss `0` ausgeben. Nach einer Änderung an den Hostkeys mit `up -d --force-recreate` starten, denn Compose erkennt solche Änderungen nicht.
+## Betrieb
+
+Der Containername wechselt bei jedem Update. Deshalb immer über das Projekt gehen und niemals `down -v` verwenden.
+
+```sh
+docker compose -p doco-cd ps
+docker compose -p doco-cd logs -f
+docker compose -p doco-cd exec doco-cd ssh -T doco-cd@10.0.40.100 docker system dial-stdio </dev/null; echo $?
+```
 
 ## Weitere Server
 
@@ -70,5 +77,3 @@ Für jeden Server einen Hostkey und einen Eintrag wie `context-apps-dev` ergänz
 ```sh
 printf %s apps-prod | sha256sum
 ```
-
-Der Socket-Proxy erlaubt nur lesenden Zugriff auf Docker von `mgmt`. Sobald doco-cd auch dort deployt, braucht er zusätzlich Schreibrechte.
