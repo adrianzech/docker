@@ -1,0 +1,2 @@
+external_secrets:
+  DB_PASS: op://Docker/Wiki.js/DB_PASS

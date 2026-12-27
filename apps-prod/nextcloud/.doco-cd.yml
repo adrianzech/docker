@@ -1,0 +1,7 @@
+external_secrets:
+  DATABASE_PASSWORD: op://Docker/Nextcloud/DATABASE_PASSWORD
+  NEXTCLOUD_ADMIN_USER: op://Docker/Nextcloud/NEXTCLOUD_ADMIN_USER
+  NEXTCLOUD_ADMIN_PASSWORD: op://Docker/Nextcloud/NEXTCLOUD_ADMIN_PASSWORD
+  SMTP_PASSWORD: op://Docker/Nextcloud/SMTP_PASSWORD
+  SMTP_NAME: op://Docker/Nextcloud/SMTP_NAME
+  JWT_SECRET: op://Docker/Nextcloud/JWT_SECRET

@@ -1,0 +1,211 @@
+services:
+  database:
+    container_name: teslamate-database
+    image: postgres:18.7
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: teslamate
+      POSTGRES_USER: teslamate
+      POSTGRES_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/teslamate/database:/var/lib/postgresql
+    networks:
+      - internal
+      - database-backup
+
+  teslamate:
+    container_name: teslamate-app
+    image: teslamate/teslamate:4.6.0
+    restart: unless-stopped
+    command: ["bin/teslamate", "start"]
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.teslamate-prod.rule: "Host(`teslamate.zech.co`)"
+      traefik.http.routers.teslamate-prod.entrypoints: "websecure"
+      traefik.http.routers.teslamate-prod.tls: "true"
+      traefik.http.routers.teslamate-prod.middlewares: "authentik@file,security-headers@file,compression@file"
+      traefik.http.services.teslamate-prod.loadbalancer.server.port: "4000"
+    environment:
+      DATABASE_HOST: database
+      DATABASE_NAME: teslamate
+      DATABASE_USER: teslamate
+      RELEASE_VSN: "4.6.0"
+      MQTT_HOST: mosquitto
+      MQTT_HOME_ASSISTANT_DISCOVERY: "true"
+      MQTT_HOME_ASSISTANT_DISCOVERY_URL: https://teslamate.zech.co/
+      MQTT_HOME_ASSISTANT_DISCOVERY_PREFIX: homeassistant
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        uid: "10000"
+        gid: "10000"
+        mode: 0400
+      - source: encryption-key
+        target: ENCRYPTION_KEY
+        uid: "10000"
+        gid: "10000"
+        mode: 0400
+    configs:
+      - source: teslamate
+        target: /opt/app/releases/4.6.0/env.sh
+        mode: 0444
+    volumes:
+      - /opt/docker/appdata/teslamate/import:/opt/app/import
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+
+  grafana:
+    container_name: teslamate-grafana
+    image: teslamate/grafana:4.6.0
+    restart: unless-stopped
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.teslamate-grafana-prod.rule: "Host(`teslamate-grafana.zech.co`)"
+      traefik.http.routers.teslamate-grafana-prod.entrypoints: "websecure"
+      traefik.http.routers.teslamate-grafana-prod.tls: "true"
+      traefik.http.routers.teslamate-grafana-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.teslamate-grafana-prod.loadbalancer.server.port: "3000"
+    environment:
+      DATABASE_HOST: database
+      DATABASE_NAME: teslamate
+      DATABASE_USER: teslamate
+      GF_TESLAMATE_DATABASE_PASS__FILE: /run/secrets/DATABASE_PASSWORD
+      GF_SERVER_ROOT_URL: https://teslamate-grafana.zech.co
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: Authentik
+      GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "true"
+      GF_AUTH_GENERIC_OAUTH_AUTO_LOGIN: "true"
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID__FILE: /run/secrets/GF_AUTH_GENERIC_OAUTH_CLIENT_ID
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET__FILE: /run/secrets/GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: https://sso.zech.co/application/o/authorize/
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: https://sso.zech.co/application/o/token/
+      GF_AUTH_GENERIC_OAUTH_API_URL: https://sso.zech.co/application/o/userinfo/
+      GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: preferred_username
+      GF_AUTH_GENERIC_OAUTH_NAME_ATTRIBUTE_PATH: name
+      GF_AUTH_GENERIC_OAUTH_EMAIL_ATTRIBUTE_PATH: email
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(groups[*], 'Admins') && 'Admin' || contains(groups[*], 'Grafana Editors') && 'Editor' || 'Viewer'"
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        uid: "472"
+        gid: "472"
+        mode: 0400
+      - source: gf-auth-generic-oauth-client-id
+        target: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
+        uid: "472"
+        gid: "472"
+        mode: 0400
+      - source: gf-auth-generic-oauth-client-secret
+        target: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+        uid: "472"
+        gid: "472"
+        mode: 0400
+    configs:
+      - source: grafana
+        target: /etc/grafana/provisioning/datasources/datasource.yml
+        mode: 0444
+    volumes:
+      - /opt/docker/appdata/teslamate/grafana:/var/lib/grafana
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+
+  mosquitto:
+    container_name: teslamate-mosquitto
+    image: eclipse-mosquitto:2.0.23
+    restart: unless-stopped
+    command: mosquitto -c /mosquitto-no-auth.conf
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-h", "127.0.0.1", "-p", "1883", "-t", "healthcheck", "-m", "ping", "-q", "1"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - /opt/docker/appdata/teslamate/mosquitto/config:/mosquitto/config
+      - /opt/docker/appdata/teslamate/mosquitto/data:/mosquitto/data
+    tmpfs:
+      - /mosquitto/log
+    networks:
+      - internal
+
+secrets:
+  database-password:
+    environment: DATABASE_PASSWORD
+
+  encryption-key:
+    environment: ENCRYPTION_KEY
+
+  gf-auth-generic-oauth-client-id:
+    environment: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
+
+  gf-auth-generic-oauth-client-secret:
+    environment: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+
+configs:
+  teslamate:
+    content: |
+      DATABASE_PASS="$$(cat /run/secrets/DATABASE_PASSWORD)" || exit 1
+      ENCRYPTION_KEY="$$(cat /run/secrets/ENCRYPTION_KEY)" || exit 1
+      test -n "$$DATABASE_PASS" && test -n "$$ENCRYPTION_KEY" || exit 1
+      export DATABASE_PASS ENCRYPTION_KEY
+
+  grafana:
+    content: |
+      apiVersion: 1
+
+      datasources:
+        - name: TeslaMate
+          type: postgres
+          url: $$DATABASE_HOST:$$DATABASE_PORT
+          user: $$DATABASE_USER
+          access: proxy
+          basicAuth: false
+          withCredentials: false
+          isDefault: true
+          secureJsonData:
+            password: $$GF_TESLAMATE_DATABASE_PASS
+          jsonData:
+            postgresVersion: 1500
+            sslmode: $$DATABASE_SSL_MODE
+            database: $$DATABASE_NAME
+          version: 1
+          editable: true
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  database-backup:
+    external: true
+
+  internal:
+    name: teslamate-internal
+    driver: bridge

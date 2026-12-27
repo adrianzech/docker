@@ -1,0 +1,82 @@
+services:
+  database:
+    container_name: wikijs-database
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -d \"$${POSTGRES_DB}\" -U \"$${POSTGRES_USER}\""]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: wikijs
+      POSTGRES_USER: wikijs
+      POSTGRES_PASSWORD_FILE: /run/secrets/DB_PASS
+    secrets:
+      - source: db-pass
+        target: DB_PASS
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/wikijs/database:/var/lib/postgresql
+    networks:
+      - internal
+      - database-backup
+
+  wiki:
+    container_name: wikijs-wiki
+    image: ghcr.io/requarks/wiki:3.13.0
+    restart: unless-stopped
+    command: ["node", "--no-experimental-webstorage", "backend"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/_ready', { redirect: 'error' }).then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      start_period: 60s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.wikijs-prod.rule: "Host(`wiki.zech.co`)"
+      traefik.http.routers.wikijs-prod.entrypoints: "websecure"
+      traefik.http.routers.wikijs-prod.tls: "true"
+      traefik.http.routers.wikijs-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.wikijs-prod.loadbalancer.server.port: "3000"
+    environment:
+      DB_HOST: wikijs-database
+      DB_NAME: wikijs
+      DB_USER: wikijs
+      DB_PASS_FILE: /run/secrets/DB_PASS
+    secrets:
+      - source: db-pass
+        target: DB_PASS
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/wikijs/data:/wiki/data
+      - /opt/docker/appdata/wikijs/data/content:/wiki/data/content
+      - /opt/docker/appdata/wikijs/data/repo:/wiki/data/repo
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+
+secrets:
+  db-pass:
+    environment: DB_PASS
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  database-backup:
+    external: true
+
+  internal:
+    name: wikijs-internal
+    driver: bridge

@@ -1,0 +1,160 @@
+services:
+  database:
+    container_name: sparkyfitness-database
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: sparkyfitness
+      POSTGRES_USER: sparkyfitness
+      POSTGRES_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/sparkyfitness/postgresql:/var/lib/postgresql
+    networks:
+      - internal
+
+  server:
+    container_name: sparkyfitness-server
+    image: codewithcj/sparkyfitness_server:v1.14.1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/usr/bin/curl", "-f", "http://127.0.0.1:3010/api/health/ready"]
+      start_period: 60s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      SPARKY_FITNESS_APP_DB_USER: sparkyfitness_app
+      TZ: Europe/Vienna
+      NODE_ENV: production
+      SPARKY_FITNESS_FRONTEND_URL: https://health.zech.co
+      SPARKY_FITNESS_LOG_LEVEL: ERROR
+      SPARKY_FITNESS_PUBLIC_API_DOCS: 'false'
+      SPARKY_FITNESS_DISABLE_SIGNUP: 'true'
+      SPARKY_FITNESS_FORCE_EMAIL_LOGIN: 'false'
+      SPARKY_FITNESS_DISABLE_EMAIL_LOGIN: 'true'
+      SPARKY_FITNESS_OIDC_AUTH_ENABLED: 'true'
+      SPARKY_FITNESS_OIDC_PROVIDER_SLUG: authentik
+      SPARKY_FITNESS_OIDC_PROVIDER_NAME: Authentik
+      SPARKY_FITNESS_OIDC_AUTO_REGISTER: 'true'
+      SPARKY_FITNESS_OIDC_LOGO_URL: https://sso.zech.co/static/dist/assets/icons/icon.png
+      SPARKY_FITNESS_OIDC_ISSUER_URL: https://sso.zech.co/application/o/sparky-fitness/
+      SPARKY_FITNESS_OIDC_DOMAIN: zech.co
+      SPARKY_FITNESS_OIDC_SCOPE: openid email profile
+      SPARKY_FITNESS_OIDC_AUTO_REDIRECT: 'true'
+      SPARKY_FITNESS_OIDC_ADMIN_GROUP: Admins
+      SPARKY_FITNESS_EMAIL_HOST: smtp.eu.mailgun.org
+      SPARKY_FITNESS_EMAIL_PORT: '587'
+      SPARKY_FITNESS_EMAIL_SECURE: 'true'
+      SPARKY_FITNESS_EMAIL_FROM: health@zech.co
+      SPARKY_FITNESS_DB_HOST: database
+      SPARKY_FITNESS_DB_PORT: 5432
+      SPARKY_FITNESS_DB_NAME: sparkyfitness
+      SPARKY_FITNESS_DB_USER: sparkyfitness
+      SPARKY_FITNESS_DB_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+      SPARKY_FITNESS_APP_DB_PASSWORD_FILE: /run/secrets/SPARKY_FITNESS_APP_DB_PASSWORD
+      SPARKY_FITNESS_API_ENCRYPTION_KEY_FILE: /run/secrets/SPARKY_FITNESS_API_ENCRYPTION_KEY
+      BETTER_AUTH_SECRET_FILE: /run/secrets/BETTER_AUTH_SECRET
+      SPARKY_FITNESS_OIDC_CLIENT_ID_FILE: /run/secrets/SPARKY_FITNESS_OIDC_CLIENT_ID
+      SPARKY_FITNESS_OIDC_CLIENT_SECRET_FILE: /run/secrets/SPARKY_FITNESS_OIDC_CLIENT_SECRET
+      SPARKY_FITNESS_EMAIL_USER_FILE: /run/secrets/SPARKY_FITNESS_EMAIL_USER
+      SPARKY_FITNESS_EMAIL_PASS_FILE: /run/secrets/SPARKY_FITNESS_EMAIL_PASS
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        mode: 0400
+      - source: sparky-fitness-app-db-password
+        target: SPARKY_FITNESS_APP_DB_PASSWORD
+        mode: 0400
+      - source: sparky-fitness-api-encryption-key
+        target: SPARKY_FITNESS_API_ENCRYPTION_KEY
+        mode: 0400
+      - source: better-auth-secret
+        target: BETTER_AUTH_SECRET
+        mode: 0400
+      - source: sparky-fitness-oidc-client-id
+        target: SPARKY_FITNESS_OIDC_CLIENT_ID
+        mode: 0400
+      - source: sparky-fitness-oidc-client-secret
+        target: SPARKY_FITNESS_OIDC_CLIENT_SECRET
+        mode: 0400
+      - source: sparky-fitness-email-user
+        target: SPARKY_FITNESS_EMAIL_USER
+        mode: 0400
+      - source: sparky-fitness-email-pass
+        target: SPARKY_FITNESS_EMAIL_PASS
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/sparkyfitness/backup:/app/SparkyFitnessServer/backup
+      - /opt/docker/appdata/sparkyfitness/uploads:/app/SparkyFitnessServer/uploads
+    networks:
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+
+  frontend:
+    container_name: sparkyfitness-frontend
+    image: codewithcj/sparkyfitness:v1.14.1
+    restart: unless-stopped
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.sparkyfitness-prod.rule: "Host(`health.zech.co`)"
+      traefik.http.routers.sparkyfitness-prod.entrypoints: "websecure"
+      traefik.http.routers.sparkyfitness-prod.tls: "true"
+      traefik.http.routers.sparkyfitness-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.sparkyfitness-prod.loadbalancer.server.port: "80"
+    environment:
+      SPARKY_FITNESS_FRONTEND_URL: https://health.zech.co
+      SPARKY_FITNESS_SERVER_HOST: sparkyfitness-server
+      SPARKY_FITNESS_SERVER_PORT: 3010
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      - server
+
+secrets:
+  database-password:
+    environment: DATABASE_PASSWORD
+
+  sparky-fitness-app-db-password:
+    environment: SPARKY_FITNESS_APP_DB_PASSWORD
+
+  sparky-fitness-api-encryption-key:
+    environment: SPARKY_FITNESS_API_ENCRYPTION_KEY
+
+  better-auth-secret:
+    environment: BETTER_AUTH_SECRET
+
+  sparky-fitness-oidc-client-id:
+    environment: SPARKY_FITNESS_OIDC_CLIENT_ID
+
+  sparky-fitness-oidc-client-secret:
+    environment: SPARKY_FITNESS_OIDC_CLIENT_SECRET
+
+  sparky-fitness-email-user:
+    environment: SPARKY_FITNESS_EMAIL_USER
+
+  sparky-fitness-email-pass:
+    environment: SPARKY_FITNESS_EMAIL_PASS
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  internal:
+    name: sparkyfitness-internal
+    driver: bridge
