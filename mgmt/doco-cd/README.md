@@ -29,7 +29,7 @@ sudo cat /opt/docker/appdata/doco-cd/ssh/id_ed25519.pub
 
 Im Repository `adrianzech/docker` unter Einstellungen > Deploy-Schlüssel den öffentlichen Schlüssel ohne Schreibrecht hinzufügen.
 
-### 3. Zugang auf apps-dev anlegen
+### 3. Zugang auf jedem Zielserver anlegen
 
 `PUBLIC_KEY` durch die Zeile aus Schritt 1 ersetzen. Datei und Ordner müssen `doco-cd` gehören, sonst lehnt SSH die Anmeldung ab.
 
@@ -39,9 +39,10 @@ sudo install -d -m 700 -o doco-cd -g doco-cd /home/doco-cd/.ssh
 echo 'restrict,command="docker system dial-stdio" PUBLIC_KEY' | sudo tee /home/doco-cd/.ssh/authorized_keys
 sudo chown doco-cd:doco-cd /home/doco-cd/.ssh/authorized_keys
 sudo chmod 600 /home/doco-cd/.ssh/authorized_keys
+sudo stat -c '%U:%G %a %n' /home/doco-cd/.ssh /home/doco-cd/.ssh/authorized_keys
 ```
 
-Der Schlüssel erlaubt nur den Docker-Zugriff und keine Shell. Docker-Zugriff entspricht trotzdem Root-Rechten auf `apps-dev`. Die Firewall muss SSH von `10.0.10.100` nach `10.0.40.100` erlauben.
+Der Schlüssel erlaubt nur den Docker-Zugriff und keine Shell. Docker-Zugriff entspricht trotzdem Root-Rechten auf dem Zielserver. Die Firewall muss SSH von `10.0.10.100` zu `apps-dev` (`10.0.40.100`) und `apps-prod` (`10.0.30.100`) erlauben.
 
 ### 4. Hostkeys eintragen
 
@@ -49,7 +50,7 @@ Auf `mgmt` ausführen, die Fingerprints mit den Servern vergleichen und die Zeil
 
 ```sh
 ssh-keyscan -p 2222 git.zech.co
-ssh-keyscan -t ed25519 10.0.40.100
+ssh-keyscan -t ed25519 10.0.40.100 10.0.30.100
 ```
 
 ### 5. Starten
@@ -69,6 +70,7 @@ Der Containername wechselt bei jedem Update. Deshalb immer über das Projekt geh
 docker compose -p doco-cd ps
 docker compose -p doco-cd logs -f
 docker compose -p doco-cd exec doco-cd ssh -T doco-cd@10.0.40.100 docker system dial-stdio </dev/null; echo $?
+docker compose -p doco-cd exec doco-cd ssh -T doco-cd@10.0.30.100 docker system dial-stdio </dev/null; echo $?
 ```
 
 ## Weitere Server
@@ -76,5 +78,7 @@ docker compose -p doco-cd exec doco-cd ssh -T doco-cd@10.0.40.100 docker system 
 Für jeden Server einen Hostkey in `known_hosts`, eine Datei wie `contexts/apps-dev.json` und in `compose.yaml` einen Eintrag wie `context-apps-dev` ergänzen. Der Ordnername unter `contexts/meta/` ist der SHA-256 des Namens:
 
 ```sh
-printf %s apps-prod | sha256sum
+printf %s edge | sha256sum
 ```
+
+Erst wenn die SSH-Prüfung `0` ausgibt, den Server in `.doco-cd.yml` zusammen mit dem ersten Stack-Ordner ergänzen. Ist ein Server nicht erreichbar, schlagen nur seine Stacks fehl.

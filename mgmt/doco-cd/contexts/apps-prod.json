@@ -1,0 +1,1 @@
+{"Name":"apps-prod","Metadata":{},"Endpoints":{"docker":{"Host":"ssh://doco-cd@10.0.30.100","SkipTLSVerify":false}}}
