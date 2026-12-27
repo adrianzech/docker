@@ -1,0 +1,7 @@
+external_secrets:
+  DATABASE_PASSWORD: op://Docker/Healthchecks/DATABASE_PASSWORD
+  SECRET_KEY: op://Docker/Healthchecks/SECRET_KEY
+  EMAIL_HOST_USER: op://Docker/Healthchecks/EMAIL_HOST_USER
+  EMAIL_HOST_PASSWORD: op://Docker/Healthchecks/EMAIL_HOST_PASSWORD
+  PUSHOVER_API_TOKEN: op://Docker/Healthchecks/PUSHOVER_API_TOKEN
+  PUSHOVER_SUBSCRIPTION_URL: op://Docker/Healthchecks/PUSHOVER_SUBSCRIPTION_URL

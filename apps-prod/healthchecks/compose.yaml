@@ -1,0 +1,153 @@
+services:
+  database:
+    container_name: healthchecks-database
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: healthchecks
+      POSTGRES_USER: healthchecks
+      POSTGRES_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/healthchecks/postgres:/var/lib/postgresql
+    networks:
+      - internal
+      - database-backup
+
+  healthchecks:
+    container_name: healthchecks
+    image: healthchecks/healthchecks:v5.1
+    restart: unless-stopped
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.healthchecks-prod.rule: "Host(`healthchecks.zech.co`)"
+      traefik.http.routers.healthchecks-prod.entrypoints: "websecure"
+      traefik.http.routers.healthchecks-prod.tls: "true"
+      traefik.http.routers.healthchecks-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.healthchecks-prod.loadbalancer.server.port: "8000"
+    environment:
+      DB: postgres
+      DB_HOST: database
+      DB_PORT: 5432
+      DB_NAME: healthchecks
+      DB_USER: healthchecks
+      DB_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+      DEBUG: "False"
+      SECRET_KEY_FILE: /run/secrets/SECRET_KEY
+      ALLOWED_HOSTS: healthchecks.zech.co,healthchecks
+      SITE_ROOT: https://healthchecks.zech.co
+      SITE_LOGO_URL: https://cdn.jsdelivr.net/gh/selfhst/icons@main/png/healthchecks.png
+      REGISTRATION_OPEN: "False"
+      DEFAULT_FROM_EMAIL: healthchecks@zech.co
+      EMAIL_HOST: smtp.eu.mailgun.org
+      EMAIL_HOST_USER_FILE: /run/secrets/EMAIL_HOST_USER
+      EMAIL_HOST_PASSWORD_FILE: /run/secrets/EMAIL_HOST_PASSWORD
+      EMAIL_PORT: "587"
+      EMAIL_USE_TLS: "True"
+      EMAIL_USE_VERIFICATION: "True"
+      PUSHOVER_API_TOKEN_FILE: /run/secrets/PUSHOVER_API_TOKEN
+      PUSHOVER_EMERGENCY_EXPIRATION: "86400"
+      PUSHOVER_EMERGENCY_RETRY_DELAY: "300"
+      PUSHOVER_SUBSCRIPTION_URL_FILE: /run/secrets/PUSHOVER_SUBSCRIPTION_URL
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        uid: "999"
+        gid: "999"
+        mode: 0400
+      - source: secret-key
+        target: SECRET_KEY
+        uid: "999"
+        gid: "999"
+        mode: 0400
+      - source: email-host-user
+        target: EMAIL_HOST_USER
+        uid: "999"
+        gid: "999"
+        mode: 0400
+      - source: email-host-password
+        target: EMAIL_HOST_PASSWORD
+        uid: "999"
+        gid: "999"
+        mode: 0400
+      - source: pushover-api-token
+        target: PUSHOVER_API_TOKEN
+        uid: "999"
+        gid: "999"
+        mode: 0400
+      - source: pushover-subscription-url
+        target: PUSHOVER_SUBSCRIPTION_URL
+        uid: "999"
+        gid: "999"
+        mode: 0400
+    configs:
+      - source: local-settings
+        target: /opt/healthchecks/hc/local_settings.py
+        mode: 0444
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+
+secrets:
+  database-password:
+    environment: DATABASE_PASSWORD
+
+  secret-key:
+    environment: SECRET_KEY
+
+  email-host-user:
+    environment: EMAIL_HOST_USER
+
+  email-host-password:
+    environment: EMAIL_HOST_PASSWORD
+
+  pushover-api-token:
+    environment: PUSHOVER_API_TOKEN
+
+  pushover-subscription-url:
+    environment: PUSHOVER_SUBSCRIPTION_URL
+
+configs:
+  local-settings:
+    content: |
+      from os import environ
+      from pathlib import Path
+
+      from . import settings as _settings
+
+
+      def _read_secret(variable):
+          value = Path(environ[variable]).read_bytes().decode("utf-8")
+          if not value:
+              raise ValueError(f"{variable} references an empty secret file")
+          return value
+
+
+      _settings.MAILERS["default"]["OPTIONS"]["username"] = _read_secret("EMAIL_HOST_USER_FILE")
+      PUSHOVER_SUBSCRIPTION_URL = _read_secret("PUSHOVER_SUBSCRIPTION_URL_FILE")
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  database-backup:
+    external: true
+
+  internal:
+    name: healthchecks-internal
+    driver: bridge
