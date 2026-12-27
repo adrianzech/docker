@@ -1,0 +1,202 @@
+services:
+  database:
+    container_name: authentik-database
+    image: postgres:18.7
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD_FILE: /run/secrets/DATABASE_PASSWORD
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/authentik/database:/var/lib/postgresql
+    networks:
+      - internal
+      - database-backup
+
+  server:
+    container_name: authentik-server
+    image: ghcr.io/goauthentik/server:2026.11.1
+    restart: unless-stopped
+    command: server
+    healthcheck:
+      test: ["CMD", "ak", "healthcheck"]
+      start_period: 60s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.authentik.rule: "Host(`sso.zech.co`)"
+      traefik.http.routers.authentik.entrypoints: "websecure"
+      traefik.http.routers.authentik.tls: "true"
+      traefik.http.routers.authentik.middlewares: "compression@file"
+      traefik.http.services.authentik.loadbalancer.server.port: "9000"
+      traefik.http.routers.authentik-outpost.rule: "PathPrefix(`/outpost.goauthentik.io/`)"
+      traefik.http.routers.authentik-outpost.entrypoints: "websecure"
+      traefik.http.routers.authentik-outpost.tls: "true"
+      traefik.http.routers.authentik-outpost.priority: "100"
+      traefik.http.routers.authentik-outpost.service: "authentik"
+    environment:
+      AUTHENTIK_POSTGRESQL__HOST: database
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: file:///run/secrets/DATABASE_PASSWORD
+      AUTHENTIK_SECRET_KEY: file:///run/secrets/AUTHENTIK_SECRET_KEY
+      AUTHENTIK_EMAIL__HOST: smtp.eu.mailgun.org
+      AUTHENTIK_EMAIL__PORT: "587"
+      AUTHENTIK_EMAIL__USERNAME: file:///run/secrets/AUTHENTIK_EMAIL__USERNAME
+      AUTHENTIK_EMAIL__PASSWORD: file:///run/secrets/AUTHENTIK_EMAIL__PASSWORD
+      AUTHENTIK_EMAIL__USE_TLS: "true"
+      AUTHENTIK_EMAIL__USE_SSL: "false"
+      AUTHENTIK_EMAIL__TIMEOUT: "10"
+      AUTHENTIK_EMAIL__FROM: sso@zech.co
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+      - source: authentik-secret-key
+        target: AUTHENTIK_SECRET_KEY
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+      - source: authentik-email-username
+        target: AUTHENTIK_EMAIL__USERNAME
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+      - source: authentik-email-password
+        target: AUTHENTIK_EMAIL__PASSWORD
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/authentik/data:/data
+      - /opt/docker/appdata/authentik/templates:/templates
+    networks:
+      - proxy
+      - internal
+    depends_on:
+      database:
+        condition: service_healthy
+
+  worker:
+    container_name: authentik-worker
+    image: ghcr.io/goauthentik/server:2026.11.1
+    restart: unless-stopped
+    command: worker
+    healthcheck:
+      test: ["CMD", "ak", "healthcheck"]
+      start_period: 60s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      AUTHENTIK_POSTGRESQL__HOST: database
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: file:///run/secrets/DATABASE_PASSWORD
+      AUTHENTIK_SECRET_KEY: file:///run/secrets/AUTHENTIK_SECRET_KEY
+      AUTHENTIK_EMAIL__HOST: smtp.eu.mailgun.org
+      AUTHENTIK_EMAIL__PORT: "587"
+      AUTHENTIK_EMAIL__USERNAME: file:///run/secrets/AUTHENTIK_EMAIL__USERNAME
+      AUTHENTIK_EMAIL__PASSWORD: file:///run/secrets/AUTHENTIK_EMAIL__PASSWORD
+      AUTHENTIK_EMAIL__USE_TLS: "true"
+      AUTHENTIK_EMAIL__USE_SSL: "false"
+      AUTHENTIK_EMAIL__TIMEOUT: "10"
+      AUTHENTIK_EMAIL__FROM: sso@zech.co
+    secrets:
+      - source: database-password
+        target: DATABASE_PASSWORD
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+      - source: authentik-secret-key
+        target: AUTHENTIK_SECRET_KEY
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+      - source: authentik-email-username
+        target: AUTHENTIK_EMAIL__USERNAME
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+      - source: authentik-email-password
+        target: AUTHENTIK_EMAIL__PASSWORD
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+    volumes:
+      - /opt/docker/appdata/authentik/data:/data
+      - /opt/docker/appdata/authentik/templates:/templates
+      - /opt/docker/appdata/authentik/certs:/certs
+    networks:
+      - internal
+      - socket-proxy
+    depends_on:
+      database:
+        condition: service_healthy
+      socket-proxy:
+        condition: service_started
+
+  socket-proxy:
+    container_name: authentik-socket-proxy
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider http://127.0.0.1:2375/version"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      INFO: 1
+      POST: 1
+      ALLOW_RESTARTS: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket-proxy
+
+secrets:
+  database-password:
+    environment: DATABASE_PASSWORD
+
+  authentik-secret-key:
+    environment: AUTHENTIK_SECRET_KEY
+
+  authentik-email-username:
+    environment: AUTHENTIK_EMAIL__USERNAME
+
+  authentik-email-password:
+    environment: AUTHENTIK_EMAIL__PASSWORD
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  database-backup:
+    external: true
+
+  internal:
+    name: authentik-internal
+    driver: bridge
+
+  socket-proxy:
+    internal: true
