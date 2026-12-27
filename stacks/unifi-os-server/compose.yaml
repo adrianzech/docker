@@ -42,7 +42,7 @@ services:
       traefik.http.services.unifi.loadbalancer.server.scheme: "https"
       traefik.http.services.unifi.loadbalancer.serverstransport: "self-signed-backend@file"
     environment:
-      UOS_SYSTEM_IP: unifi.zech.co
+      UOS_SYSTEM_IP: unifi.local.zech.co
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
       - ../../appdata/unifi/persistent:/persistent
