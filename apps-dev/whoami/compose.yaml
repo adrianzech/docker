@@ -3,6 +3,8 @@ services:
     container_name: whoami
     image: traefik/whoami:v1.12.0
     restart: unless-stopped
+    environment:
+      WHOAMI_NAME: apps-dev
     labels:
       kop.enable: "true"
       traefik.enable: "true"
