@@ -1,0 +1,33 @@
+services:
+  databasus:
+    container_name: databasus
+    image: databasus/databasus:v3.86.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "databasus", "healthcheck"]
+      start_period: 60s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.databasus-prod.rule: "Host(`databasus.zech.co`)"
+      traefik.http.routers.databasus-prod.entrypoints: "websecure"
+      traefik.http.routers.databasus-prod.tls: "true"
+      traefik.http.routers.databasus-prod.middlewares: "internal-only@file,security-headers@file,compression@file"
+      traefik.http.services.databasus-prod.loadbalancer.server.port: "4005"
+    volumes:
+      - /opt/docker/appdata/databasus:/databasus-data
+    networks:
+      - proxy
+      - database-backup
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
+
+  database-backup:
+    external: true

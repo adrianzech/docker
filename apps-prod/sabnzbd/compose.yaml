@@ -1,0 +1,40 @@
+services:
+  sabnzbd:
+    container_name: sabnzbd
+    image: lscr.io/linuxserver/sabnzbd:5.2.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fSs http://127.0.0.1:8080/"]
+      start_period: 30s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.sabnzbd-prod.rule: "Host(`sabnzbd.zech.co`)"
+      traefik.http.routers.sabnzbd-prod.entrypoints: "websecure"
+      traefik.http.routers.sabnzbd-prod.tls: "true"
+      traefik.http.routers.sabnzbd-api-prod.rule: "Host(`sabnzbd.zech.co`) && (Path(`/api`) || PathPrefix(`/api/`))"
+      traefik.http.routers.sabnzbd-api-prod.entrypoints: "websecure"
+      traefik.http.routers.sabnzbd-api-prod.tls: "true"
+      traefik.http.routers.sabnzbd-api-prod.priority: "100"
+      traefik.http.routers.sabnzbd-api-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.routers.sabnzbd-api-prod.service: "sabnzbd-prod"
+      traefik.http.routers.sabnzbd-prod.middlewares: "authentik@file,security-headers@file,compression@file"
+      traefik.http.services.sabnzbd-prod.loadbalancer.server.port: "8080"
+    environment:
+      TZ: Europe/Vienna
+      PUID: 1000
+      PGID: 1000
+    volumes:
+      - /opt/docker/appdata/sabnzbd/config:/config
+      - /mnt/downloads:/downloads
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true

@@ -1,0 +1,31 @@
+services:
+  beszel:
+    container_name: beszel
+    image: henrygd/beszel:0.21.2
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/beszel", "health", "--url", "http://127.0.0.1:8090"]
+      start_period: 10s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-prod"
+      traefik.http.routers.beszel-prod.rule: "Host(`beszel.zech.co`)"
+      traefik.http.routers.beszel-prod.entrypoints: "websecure"
+      traefik.http.routers.beszel-prod.tls: "true"
+      traefik.http.routers.beszel-prod.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.beszel-prod.loadbalancer.server.port: "8090"
+    environment:
+      DISABLE_PASSWORD_AUTH: true
+    volumes:
+      - /opt/docker/appdata/beszel:/beszel_data
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: proxy-prod
+    external: true
