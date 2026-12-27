@@ -1,0 +1,2 @@
+external_secrets:
+  REDIS_PASS: op://Docker/Traefik/REDIS_PASS
