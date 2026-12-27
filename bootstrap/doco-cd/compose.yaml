@@ -1,0 +1,79 @@
+name: doco-cd
+
+services:
+  doco-cd:
+    container_name: doco-cd
+    image: ghcr.io/kimdre/doco-cd:0.145.1
+    restart: unless-stopped
+    healthcheck:
+      start_period: 15s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    environment:
+      TZ: Europe/Vienna
+      DOCKER_SWARM_FEATURES: "false"
+      SSH_PRIVATE_KEY_FILE: /root/.ssh/id_ed25519
+      SSH_KNOWN_HOSTS_FILE: /root/.ssh/known_hosts
+      POLL_CONFIG: |
+        - url: ssh://git@git.zech.co:2222/adrianzech/docker.git
+          reference: main
+          interval: 3m
+    configs:
+      - source: known-hosts
+        target: /root/.ssh/known_hosts
+      - source: context-apps-dev
+        target: /root/.docker/contexts/meta/bbe0b56ca1f8ec931806e944f86a1a72dc2425ce256fba2a4d3dc506d044a00f/meta.json
+    volumes:
+      - /opt/docker/appdata/doco-cd/ssh/id_ed25519:/root/.ssh/id_ed25519:ro
+      - docker-socket:/var/run
+      - data:/data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - egress
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
+
+  socket-proxy:
+    container_name: doco-cd-socket-proxy
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "test", "-S", "/socket/docker.sock"]
+      start_period: 5s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      BIND_CONFIG: unix@/socket/docker.sock mode 600
+      CONTAINERS: 1
+      IMAGES: 1
+      INFO: 1
+      NETWORKS: 1
+      VOLUMES: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - docker-socket:/socket
+    network_mode: none
+
+configs:
+  known-hosts:
+    content: |
+      [git.zech.co]:2222 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCzUKbG6fxWEJaZgA9BcJbl2JvPOtYYET9XhFazIlbbwNVrcBvm5W4uz+4s5tIonrFLDr/6BbmXNd5Uhu8Hhc9Vr52iAbhL5c9hXbsz36gMbsulFu8497BAeFBr0DsRJR/O8oGgLuZHKJUZ4/BY+5KopksXpOgkYkZ7Ivgm4ADBcQRKASmNVpJxSWAjL1EdRZecLLegfgZJGlYu2Em7dOZKtMftNeBhjO5XvvS4tC6YNckn0munEUtJrzCtKgT0MfWnfEX9Gb642GwwGnKgUqDqRBDLqY+JNgFT7vZrUUGTC7mqqwHgmcb5gboVjkkMJJ4aika6JIuXkFcmY9XYICKfucXIWVHDkxUEzw9nRTkkcOgXiRMK/CBI8N33NetgaHFzgbMZsF4At/BeMkaa4RaqG7PgR45j4lcfyRZUnh4/lG7SZ6jn7O5yLhqtwwvsvgxk2KN9eCrF5ptdk9SjSLQ/vJ8r/MRqYbFOAU9LhuPztC1bMbFMSdgDjnTmQy+giEM=
+      [git.zech.co]:2222 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBMFfmrcLrOgXLkJXidVI1/3236iQH4OFGYX957rxTTUq3yLua/m9X7zMTfpcxh8V73Z2ewePrtuovjm33IC+tso=
+      [git.zech.co]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKTvrZxRBUMmPtPeHCSWVQfaU6FNd/jMONfJnMlXRbsk
+      10.0.40.100 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIp7Y5iQNSuSL10F529JoPUgXEJV2g66NuA8huHt3OQw
+  context-apps-dev:
+    content: |
+      {"Name":"apps-dev","Metadata":{},"Endpoints":{"docker":{"Host":"ssh://doco-cd@10.0.40.100","SkipTLSVerify":false}}}
+
+networks:
+  egress:
+
+volumes:
+  data:
+  docker-socket:

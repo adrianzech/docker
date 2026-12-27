@@ -1,0 +1,22 @@
+services:
+  whoami:
+    container_name: whoami
+    image: traefik/whoami:v1.12.0
+    restart: unless-stopped
+    labels:
+      kop.enable: "true"
+      traefik.enable: "true"
+      traefik.docker.network: "proxy-dev"
+      traefik.http.routers.whoami-dev.rule: "Host(`whoami.zech.dev`)"
+      traefik.http.routers.whoami-dev.entrypoints: "websecure"
+      traefik.http.routers.whoami-dev.tls: "true"
+      traefik.http.routers.whoami-dev.tls.certresolver: "letsencrypt"
+      traefik.http.routers.whoami-dev.middlewares: "security-headers@file,compression@file"
+      traefik.http.services.whoami-dev.loadbalancer.server.port: "80"
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: proxy-dev
+    external: true
