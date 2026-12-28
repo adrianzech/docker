@@ -1,0 +1,329 @@
+services:
+  valkey:
+    container_name: traefik-edge-valkey
+    image: valkey/valkey:9.2.2-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "/run/secrets/valkey.conf"]
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli --askpass --raw ping < \"$$VALKEYCLI_AUTH_FILE\" 2>/dev/null | grep -Fx PONG"]
+      start_period: 10s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      VALKEYCLI_AUTH_FILE: /run/secrets/REDIS_PASS
+    secrets:
+      - source: redis-pass
+        target: REDIS_PASS
+        mode: 0400
+    configs:
+      - source: valkey
+        target: /run/secrets/valkey.conf
+        uid: "999"
+        gid: "1000"
+        mode: 0400
+    tmpfs:
+      - /data
+    networks:
+      - traefik-discovery
+
+  traefik:
+    container_name: traefik-edge-traefik
+    image: traefik:v3.8.3
+    restart: unless-stopped
+    command: ["--configFile=/run/secrets/traefik.yaml"]
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--configFile=/run/secrets/traefik.yaml"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "80:80"
+      - "443:443"
+      - "2222:2222"
+      - "127.0.0.1:8080:8080"
+    environment:
+      CF_DNS_API_TOKEN_FILE: /run/secrets/CF_DNS_API_TOKEN
+    secrets:
+      - source: cf-dns-api-token
+        target: CF_DNS_API_TOKEN
+        mode: 0400
+    configs:
+      - source: traefik
+        target: /run/secrets/traefik.yaml
+        mode: 0400
+      - source: dynamic-backend-transports
+        target: /etc/traefik/dynamic/backend-transports.yml
+      - source: dynamic-dashboard
+        target: /etc/traefik/dynamic/dashboard.yml
+      - source: dynamic-middlewares
+        target: /etc/traefik/dynamic/middlewares.yml
+      - source: dynamic-tls
+        target: /etc/traefik/dynamic/tls.yml
+      - source: dynamic-wildcard-zech-dev
+        target: /etc/traefik/dynamic/wildcard-zech-dev.yml
+      - source: dynamic-home-assistant
+        target: /etc/traefik/dynamic/hosts/home-assistant.yml
+      - source: dynamic-jellyfin
+        target: /etc/traefik/dynamic/hosts/jellyfin.yml
+      - source: dynamic-komodo
+        target: /etc/traefik/dynamic/hosts/komodo.yml
+    volumes:
+      - /opt/docker/appdata/traefik-edge/acme:/etc/traefik/acme
+      - /opt/docker/appdata/traefik-edge/logs:/var/log/traefik
+    networks:
+      - proxy-dev
+      - proxy-prod
+      - proxy-mgmt
+      - traefik-discovery
+    depends_on:
+      valkey:
+        condition: service_healthy
+
+secrets:
+  redis-pass:
+    environment: REDIS_PASS
+
+  cf-dns-api-token:
+    environment: CF_DNS_API_TOKEN
+
+configs:
+  valkey:
+    content: |
+      save ""
+      appendonly no
+      notify-keyspace-events KEA
+      requirepass "${REDIS_PASS}"
+
+  traefik:
+    content: |
+      global:
+        checkNewVersion: false
+        sendAnonymousUsage: false
+        aliasHeadersStrategy: delete
+
+      api:
+        dashboard: true
+        insecure: true
+
+      ping: {}
+
+      log:
+        level: INFO
+
+      accessLog:
+        filePath: /var/log/traefik/access.log
+
+      entryPoints:
+        web:
+          address: ":80"
+          http:
+            redirections:
+              entryPoint:
+                to: websecure
+                scheme: https
+        websecure:
+          address: ":443"
+          transport:
+            respondingTimeouts:
+              readTimeout: 0s
+              idleTimeout: 0s
+        forgejossh:
+          address: ":2222"
+
+      providers:
+        redis:
+          endpoints:
+            - traefik-edge-valkey:6379
+          password: "${REDIS_PASS}"
+        file:
+          directory: /etc/traefik/dynamic
+          watch: true
+
+      certificatesResolvers:
+        letsencrypt:
+          acme:
+            email: adrian@zech.co
+            storage: /etc/traefik/acme/acme.json
+            dnsChallenge:
+              provider: cloudflare
+              resolvers:
+                - 1.1.1.1:53
+                - 1.0.0.1:53
+
+  dynamic-backend-transports:
+    content: |
+      http:
+        serversTransports:
+          self-signed-backend:
+            insecureSkipVerify: true
+
+  dynamic-dashboard:
+    content: |
+      http:
+        routers:
+          traefik:
+            rule: Host(`traefik.zech.co`)
+            entryPoints:
+              - websecure
+            service: api@internal
+            middlewares:
+              - internal-only
+            tls: {}
+
+  dynamic-middlewares:
+    content: |
+      http:
+        middlewares:
+          security-headers:
+            headers:
+              contentTypeNosniff: true
+              referrerPolicy: strict-origin-when-cross-origin
+              permissionsPolicy: >-
+                camera=(),
+                microphone=(),
+                geolocation=()
+
+              stsSeconds: 31536000
+              stsIncludeSubdomains: true
+              forceSTSHeader: true
+
+          compression:
+            compress: {}
+
+          internal-only:
+            ipAllowList:
+              sourceRange:
+                - 10.0.0.0/8
+                - 172.16.0.0/12
+                - 192.168.0.0/16
+
+          authentik:
+            forwardAuth:
+              address: http://authentik-server:9000/outpost.goauthentik.io/auth/traefik
+              trustForwardHeader: true
+              maxResponseBodySize: 1048576
+              authResponseHeaders:
+                - X-authentik-username
+                - X-authentik-groups
+                - X-authentik-entitlements
+                - X-authentik-email
+                - X-authentik-name
+                - X-authentik-uid
+                - X-authentik-jwt
+                - X-authentik-meta-jwks
+                - X-authentik-meta-outpost
+                - X-authentik-meta-provider
+                - X-authentik-meta-app
+                - X-authentik-meta-version
+
+  dynamic-tls:
+    content: |
+      tls:
+        options:
+          default:
+            minVersion: VersionTLS12
+            sniStrict: true
+
+        stores:
+          default:
+            defaultGeneratedCert:
+              resolver: letsencrypt
+              domain:
+                main: zech.co
+                sans:
+                  - "*.zech.co"
+
+  dynamic-wildcard-zech-dev:
+    content: |
+      http:
+        routers:
+          wildcard-zech-dev:
+            rule: Host(`wildcard.zech.dev`)
+            entryPoints:
+              - websecure
+            service: noop@internal
+            tls:
+              certResolver: letsencrypt
+              domains:
+                - main: zech.dev
+                  sans:
+                    - "*.zech.dev"
+
+  dynamic-home-assistant:
+    content: |
+      http:
+        routers:
+          home-assistant:
+            rule: Host(`home.zech.co`)
+            entryPoints:
+              - websecure
+            service: home-assistant
+            middlewares:
+              - security-headers
+            tls:
+              certResolver: letsencrypt
+
+        services:
+          home-assistant:
+            loadBalancer:
+              passHostHeader: true
+              serversTransport: self-signed-backend
+              servers:
+                - url: https://home.local.zech.co
+
+  dynamic-jellyfin:
+    content: |
+      http:
+        routers:
+          jellyfin:
+            rule: Host(`jellyfin.zech.co`)
+            entryPoints:
+              - websecure
+            service: jellyfin
+            middlewares:
+              - security-headers
+            tls:
+              certResolver: letsencrypt
+
+        services:
+          jellyfin:
+            loadBalancer:
+              passHostHeader: true
+              servers:
+                - url: http://jellyfin.local.zech.co:8096
+
+  dynamic-komodo:
+    content: |
+      http:
+        routers:
+          komodo:
+            rule: Host(`komodo.zech.co`)
+            entryPoints:
+              - websecure
+            service: komodo
+            middlewares:
+              - security-headers
+              - compression
+            tls: {}
+
+        services:
+          komodo:
+            loadBalancer:
+              passHostHeader: true
+              servers:
+                - url: http://10.0.10.100:9120
+
+networks:
+  proxy-dev:
+    external: true
+
+  proxy-prod:
+    external: true
+
+  proxy-mgmt:
+    external: true
+
+  traefik-discovery:
+    external: true

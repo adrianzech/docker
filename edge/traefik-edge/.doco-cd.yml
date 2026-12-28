@@ -1,0 +1,3 @@
+external_secrets:
+  REDIS_PASS: op://Docker/Traefik/REDIS_PASS
+  CF_DNS_API_TOKEN: op://Docker/Traefik Edge/CF_DNS_API_TOKEN
