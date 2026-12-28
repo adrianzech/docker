@@ -1,0 +1,2 @@
+external_secrets:
+  DATABASE_PASSWORD: op://Docker/Forgejo/DATABASE_PASSWORD
