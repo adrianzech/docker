@@ -67,15 +67,12 @@ services:
         target: /etc/traefik/dynamic/hosts/home-assistant.yml
       - source: dynamic-jellyfin
         target: /etc/traefik/dynamic/hosts/jellyfin.yml
-      - source: dynamic-komodo
-        target: /etc/traefik/dynamic/hosts/komodo.yml
     volumes:
       - /opt/docker/appdata/traefik-edge/acme:/etc/traefik/acme
       - /opt/docker/appdata/traefik-edge/logs:/var/log/traefik
     networks:
       - proxy-dev
       - proxy-prod
-      - proxy-mgmt
       - traefik-discovery
     depends_on:
       valkey:
@@ -294,35 +291,11 @@ configs:
               servers:
                 - url: http://jellyfin.local.zech.co:8096
 
-  dynamic-komodo:
-    content: |
-      http:
-        routers:
-          komodo:
-            rule: Host(`komodo.zech.co`)
-            entryPoints:
-              - websecure
-            service: komodo
-            middlewares:
-              - security-headers
-              - compression
-            tls: {}
-
-        services:
-          komodo:
-            loadBalancer:
-              passHostHeader: true
-              servers:
-                - url: http://10.0.10.100:9120
-
 networks:
   proxy-dev:
     external: true
 
   proxy-prod:
-    external: true
-
-  proxy-mgmt:
     external: true
 
   traefik-discovery:

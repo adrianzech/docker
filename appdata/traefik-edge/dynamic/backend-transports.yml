@@ -1,4 +1,0 @@
-http:
-  serversTransports:
-    self-signed-backend:
-      insecureSkipVerify: true
