@@ -13,7 +13,7 @@ services:
       TZ: Europe/Vienna
       DOCKER_SWARM_FEATURES: "false"
       SELF_UPDATE_ENABLED: "true"
-      SELF_UPDATE_STRATEGY: scale_out
+      SELF_UPDATE_STRATEGY: auto
       SECRET_PROVIDER: 1password
       SECRET_PROVIDER_CONNECT_HOST: http://onepassword-connect-api:8080
       SECRET_PROVIDER_CONNECT_TOKEN_FILE: /root/.op/connect-token
@@ -42,7 +42,11 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - docker-socket:/var/run
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
       - data:/data
     cap_drop:
       - ALL
@@ -78,8 +82,4 @@ networks:
 volumes:
   data:
     name: doco-cd_data
-    external: true
-
-  docker-socket:
-    name: docker-socket
     external: true

@@ -2,7 +2,7 @@
 
 Runs on `mgmt`, polls `main` every three minutes and deploys to the target servers over SSH. doco-cd replaces itself as soon as `compose.yaml` changes on `main`. If the new version does not start, the old one keeps running and the next attempt only follows with the next commit.
 
-Docker access comes from `bootstrap/docker-socket-proxy`. doco-cd reads secrets from `mgmt/onepassword-connect`. Both stacks must be running before the first start.
+doco-cd uses the Docker socket of `mgmt` directly and without a socket proxy: it has to create containers, so a proxy would not limit it in any useful way. It reads secrets from `mgmt/onepassword-connect`, which must be running before the first start.
 
 ## Required values
 
@@ -55,12 +55,46 @@ ssh-keyscan -t ed25519 10.0.40.100 10.0.30.100 10.0.30.110 10.0.20.100
 
 ### 5. Start
 
-Only needed for the first start or after an outage. First copy `compose.yaml`, `known_hosts` and the `contexts` directory side by side to `/opt/bootstrap/doco-cd/` on `mgmt`.
+Follow [Rebuilding mgmt](#rebuilding-mgmt).
 
-```sh
-docker volume create doco-cd_data
-sudo docker compose -f /opt/bootstrap/doco-cd/compose.yaml up -d --wait
-```
+## Rebuilding mgmt
+
+Needed for the first start, after losing `mgmt` or if doco-cd no longer starts. Only 1Password Connect and doco-cd are started by hand, doco-cd deploys everything else. Docker must be installed and Forgejo must be reachable.
+
+1. Restore these files on `mgmt`. Without a backup of the SSH key, repeat steps 1 to 3 of the setup.
+
+   | File | Source | Owner and mode |
+   | --- | --- | --- |
+   | `/opt/docker/appdata/onepassword-connect/1password-credentials.json` | 1Password | UID `999`, `400` |
+   | `/opt/docker/appdata/doco-cd/connect-token` | 1Password | `root`, `600` |
+   | `/opt/docker/appdata/doco-cd/ssh/id_ed25519` | Backup or step 1 | `root`, `600` |
+
+2. Copy both stacks from an up-to-date `main` on the laptop. Run this in the root of the repository and replace `USER`:
+
+   ```sh
+   scp -r mgmt/onepassword-connect mgmt/doco-cd USER@10.0.10.100:/tmp/
+   ```
+
+3. Install them on `mgmt` and start Connect:
+
+   ```sh
+   sudo rm -rf /opt/bootstrap/onepassword-connect /opt/bootstrap/doco-cd
+   sudo install -d /opt/bootstrap
+   sudo mv /tmp/onepassword-connect /tmp/doco-cd /opt/bootstrap/
+   sudo docker compose -p onepassword-connect -f /opt/bootstrap/onepassword-connect/compose.yaml up -d
+   ```
+
+4. Check Connect as described in `mgmt/onepassword-connect/README.md`. The output must contain the `Docker` vault.
+
+5. Start doco-cd:
+
+   ```sh
+   docker volume create doco-cd_data
+   sudo docker compose -f /opt/bootstrap/doco-cd/compose.yaml up -d --wait
+   docker compose -p doco-cd logs -f
+   ```
+
+The first poll replaces the container with one deployed from `main`. The log then contains `self-update finalised`.
 
 ## Operation
 
