@@ -43,7 +43,7 @@ services:
 
   tracearr:
     container_name: tracearr-app
-    image: ghcr.io/connorgallopo/tracearr:3.4.0
+    image: ghcr.io/connorgallopo/tracearr:3.5.0
     restart: unless-stopped
     command: ["node", "--env-file=/run/secrets/runtime.env", "apps/server/dist/index.js"]
     healthcheck:
