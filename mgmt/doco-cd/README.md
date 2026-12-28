@@ -1,6 +1,6 @@
 # doco-cd
 
-Runs on `mgmt`, polls `main` every three minutes and deploys to the target servers over SSH. doco-cd replaces itself as soon as `compose.yaml` changes on `main`. If the new version does not start, the old one keeps running and the next attempt only follows with the next commit.
+Runs on `mgmt` and deploys `main` to the target servers over SSH. A webhook from Forgejo starts a deployment right after a push. Polling every ten minutes remains as a fallback. doco-cd replaces itself as soon as `compose.yaml` changes on `main`. Because of the published port, doco-cd is briefly unavailable during that time. If the new version does not start, the old one is restored and the next attempt only follows with the next commit.
 
 doco-cd uses the Docker socket of `mgmt` directly and without a socket proxy: it has to create containers, so a proxy would not limit it in any useful way. It reads secrets from `mgmt/onepassword-connect`, which must be running before the first start.
 
@@ -10,6 +10,11 @@ doco-cd uses the Docker socket of `mgmt` directly and without a socket proxy: it
 | --- | --- | --- |
 | `id_ed25519` | Private SSH key in `/opt/docker/appdata/doco-cd/ssh/` on `mgmt` | Step 1 |
 | `connect-token` | Connect token with read access to the `Docker` vault in `/opt/docker/appdata/doco-cd/` on `mgmt`, owner `root`, mode `600` | 1Password |
+| `WEBHOOK_SECRET` | Webhook secret in 1Password `op://Docker/Doco-CD/WEBHOOK_SECRET` | `openssl rand -hex 32` |
+| `PUSHOVER_USER_KEY` | User key in 1Password `op://Docker/Doco-CD/PUSHOVER_USER_KEY` | Pushover |
+| `PUSHOVER_API_TOKEN` | Token of the Pushover application for doco-cd in 1Password `op://Docker/Doco-CD/PUSHOVER_API_TOKEN` | Pushover |
+
+If a 1Password field is missing, the running doco-cd stays in place and retries with the next poll. The three secrets are passed as environment variables because a self-update in 0.145.1 also loses Compose `secrets` ([issue 2380](https://github.com/kimdre/doco-cd/issues/2380)).
 
 The public host keys are in `known_hosts`, the Docker contexts in `contexts/`. Both must stay separate files: in 0.145.1 a successor container is missing anything defined inline with `content` in `compose.yaml` ([issue 2380](https://github.com/kimdre/doco-cd/issues/2380)). For Forgejo, all key types from the output must be listed. With only `ssh-ed25519`, doco-cd can fail with `knownhosts: key mismatch`.
 
@@ -57,6 +62,25 @@ ssh-keyscan -t ed25519 10.0.40.100 10.0.30.100 10.0.30.110 10.0.20.100
 
 Follow [Rebuilding mgmt](#rebuilding-mgmt).
 
+## Webhook
+
+Forgejo calls doco-cd directly over the internal network, not through Traefik. The port is not reachable from the internet, and doco-cd only accepts requests signed with `WEBHOOK_SECRET`. The firewall must allow TCP `8088` from `10.0.30.110` to `10.0.10.100`. `ALLOWED_HOST_LIST` in `git/forgejo` permits the target.
+
+In the `adrianzech/docker` repository, add a webhook of type Forgejo under Settings > Webhooks:
+
+| Field | Value |
+| --- | --- |
+| Target URL | `http://10.0.10.100:8088/v1/webhook` |
+| HTTP method | `POST` |
+| Content type | `application/json` |
+| Secret | `WEBHOOK_SECRET` |
+| Trigger | Push events |
+| Branch filter | `main` |
+
+## Notifications
+
+`doco-cd-apprise` sends failures and warnings to Pushover. It runs on `mgmt` so that messages do not depend on `edge` or `apps-prod`. An unchanged failure is repeated once per hour. A failed poll is only reported after the second failure in a row. If `mgmt` or doco-cd itself is down, no message is sent.
+
 ## Rebuilding mgmt
 
 Needed for the first start, after losing `mgmt` or if doco-cd no longer starts. Only 1Password Connect and doco-cd are started by hand, doco-cd deploys everything else. Docker must be installed and Forgejo must be reachable.
@@ -94,7 +118,7 @@ Needed for the first start, after losing `mgmt` or if doco-cd no longer starts. 
    docker compose -p doco-cd logs -f
    ```
 
-The first poll replaces the container with one deployed from `main`. The log then contains `self-update finalised`.
+The first poll replaces the container with one deployed from `main`. The log then contains `self-update finalised`. The warnings about unset secrets in step 5 are expected, the first poll adds the values from 1Password.
 
 ## Operation
 

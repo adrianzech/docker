@@ -1,0 +1,4 @@
+external_secrets:
+  WEBHOOK_SECRET: op://Docker/Doco-CD/WEBHOOK_SECRET
+  PUSHOVER_USER_KEY: op://Docker/Doco-CD/PUSHOVER_USER_KEY
+  PUSHOVER_API_TOKEN: op://Docker/Doco-CD/PUSHOVER_API_TOKEN

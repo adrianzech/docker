@@ -60,7 +60,7 @@ services:
       TZ: Europe/Vienna
       FORGEJO__server__SSH_PORT: "2222"
       FORGEJO__server__SSH_LISTEN_PORT: "22"
-      FORGEJO__webhook__ALLOWED_HOST_LIST: "*.zech.co"
+      FORGEJO__webhook__ALLOWED_HOST_LIST: "*.zech.co,10.0.10.100/32"
       FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
       FORGEJO__service__ENABLE_INTERNAL_SIGNIN: "false"
       FORGEJO__service__ALLOW_ONLY_EXTERNAL_REGISTRATION: "true"

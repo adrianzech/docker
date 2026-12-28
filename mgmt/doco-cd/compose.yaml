@@ -9,11 +9,18 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+    ports:
+      - "8088:80"
     environment:
       TZ: Europe/Vienna
       DOCKER_SWARM_FEATURES: "false"
       SELF_UPDATE_ENABLED: "true"
       SELF_UPDATE_STRATEGY: auto
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+      APPRISE_API_URL: http://doco-cd-apprise:8000/notify
+      APPRISE_NOTIFY_URLS: pover://${PUSHOVER_USER_KEY}@${PUSHOVER_API_TOKEN}
+      APPRISE_NOTIFY_LEVEL: warning
+      APPRISE_NOTIFY_POLL_FAILURE_THRESHOLD: "2"
       SECRET_PROVIDER: 1password
       SECRET_PROVIDER_CONNECT_HOST: http://onepassword-connect-api:8080
       SECRET_PROVIDER_CONNECT_TOKEN_FILE: /root/.op/connect-token
@@ -22,7 +29,7 @@ services:
       POLL_CONFIG: |
         - url: ssh://git@git.zech.co:2222/adrianzech/docker.git
           reference: main
-          interval: 3m
+          interval: 10m
     configs:
       - source: known-hosts
         target: /root/.ssh/known_hosts
@@ -54,6 +61,31 @@ services:
       - no-new-privileges:true
     networks:
       - connect
+      - egress
+
+  apprise:
+    container_name: doco-cd-apprise
+    image: caronc/apprise:2.4.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/status')"]
+      start_period: 20s
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    environment:
+      TZ: Europe/Vienna
+      IPV4_ONLY: "true"
+      APPRISE_STATEFUL_MODE: disabled
+      APPRISE_WORKER_COUNT: "1"
+      APPRISE_ATTACH_SIZE: "0"
+      APPRISE_ALLOW_SERVICES: pover
+    tmpfs:
+      - /config
+      - /attach
+      - /plugin
+      - /tmp
+    networks:
       - egress
 
 configs:
