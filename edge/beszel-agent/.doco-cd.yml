@@ -1,0 +1,2 @@
+external_secrets:
+  BESZEL_AGENT_TOKEN: op://Docker/Beszel Agent/BESZEL_AGENT_TOKEN
