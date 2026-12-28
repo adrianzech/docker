@@ -2,4 +2,4 @@
 
 ## Required values
 
-Keine. Dieser Stack braucht keine Secrets und keine Variablen.
+None. This stack needs no secrets and no variables.

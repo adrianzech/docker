@@ -2,8 +2,8 @@
 
 ## Required values
 
-Keine. Dieser Stack braucht keine Secrets und keine Variablen.
+None. This stack needs no secrets and no variables.
 
-## Externe Anmeldung
+## External authentication
 
-Bazarr vertraut der Anmeldung über Authentik. Der Pfad `/api` umgeht sie, damit andere Dienste ihn nutzen können.
+Bazarr trusts the Authentik login. The `/api` path bypasses it so that other services can use it.

@@ -2,11 +2,11 @@
 
 ## Required values
 
-Keine. Dieser Stack braucht keine Secrets und keine Variablen.
+None. This stack needs no secrets and no variables.
 
-## Download-Ordner
+## Download directories
 
-Der Container läuft mit UID und GID `1000`. Beide Ordner müssen dafür beschreibbar sein. Die Befehle ändern alle Dateien darin, also vorher die Pfade prüfen.
+The container runs with UID and GID `1000`. Both directories must be writable for it. The commands change every file inside, so check the paths first.
 
 ```sh
 sudo chown -R 1000:1000 /mnt/downloads/incomplete /mnt/downloads/complete

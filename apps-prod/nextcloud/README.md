@@ -2,20 +2,20 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/Nextcloud/<Variable>`.
+All values are stored in 1Password under `op://Docker/Nextcloud/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DATABASE_PASSWORD` | PostgreSQL-Passwort | `openssl rand -base64 32` |
-| `NEXTCLOUD_ADMIN_USER` | Administrator der ersten Installation | frei wählbar |
-| `NEXTCLOUD_ADMIN_PASSWORD` | Passwort der ersten Installation | `openssl rand -base64 32` |
-| `SMTP_PASSWORD` | SMTP-Passwort | Mailgun |
-| `SMTP_NAME` | SMTP-Benutzer | Mailgun |
-| `JWT_SECRET` | Dauerhafter Schlüssel | `openssl rand -hex 32` |
+| `DATABASE_PASSWORD` | PostgreSQL password | `openssl rand -base64 32` |
+| `NEXTCLOUD_ADMIN_USER` | Administrator of the initial installation | Any name |
+| `NEXTCLOUD_ADMIN_PASSWORD` | Password of the initial installation | `openssl rand -base64 32` |
+| `SMTP_PASSWORD` | SMTP password | Mailgun |
+| `SMTP_NAME` | SMTP user | Mailgun |
+| `JWT_SECRET` | Permanent key | `openssl rand -hex 32` |
 
-Das Datenbankpasswort gilt nur beim ersten Start mit leerem Datenordner. Bei einer bestehenden Datenbank muss es zuerst in PostgreSQL geändert werden, danach in 1Password.
+The database password only applies on the first start with an empty data directory. For an existing database, change it in PostgreSQL first and then in 1Password.
 
-`SMTP_NAME` und `JWT_SECRET` sind in der Umgebung der Container sichtbar, weil Nextcloud und Euro-Office dafür keine Dateien lesen.
+`SMTP_NAME` and `JWT_SECRET` are visible in the container environment because Nextcloud and Euro-Office cannot read them from files.
 
 ## Single Sign On (SSO)
 

@@ -2,6 +2,6 @@
 
 ## Required values
 
-Der Stack braucht keine Secrets.
+None. This stack needs no secrets.
 
-Daten liegen unter `/opt/docker/appdata/unifi`. UniFi bekommt zwei Minuten zum Beenden, damit MongoDB sauber schließt.
+Data is stored in `/opt/docker/appdata/unifi`. UniFi gets two minutes to stop so that MongoDB shuts down cleanly.

@@ -2,15 +2,15 @@
 
 ## Required values
 
-Keine. Dieser Stack braucht keine Secrets und keine Variablen.
+None. This stack needs no secrets and no variables.
 
-## Externe Anmeldung
+## External authentication
 
-Prowlarr vertraut der Anmeldung über Authentik. In `/opt/docker/appdata/prowlarr/config/config.xml` auf `apps-prod` muss stehen:
+Prowlarr trusts the Authentik login. The file `/opt/docker/appdata/prowlarr/config/config.xml` on `apps-prod` must contain:
 
 ```xml
 <AuthenticationMethod>External</AuthenticationMethod>
 <AuthenticationRequired>DisabledForLocalAddresses</AuthenticationRequired>
 ```
 
-Der Pfad `/api` umgeht die Anmeldung bei Authentik, damit andere Dienste ihn nutzen können.
+The `/api` path bypasses the Authentik login so that other services can use it.

@@ -2,20 +2,20 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/SparkyFitness/<Variable>`.
+All values are stored in 1Password under `op://Docker/SparkyFitness/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DATABASE_PASSWORD` | PostgreSQL-Passwort | `openssl rand -base64 32` |
-| `SPARKY_FITNESS_APP_DB_PASSWORD` | Passwort des Datenbankbenutzers der App | `openssl rand -base64 32` |
-| `SPARKY_FITNESS_API_ENCRYPTION_KEY` | Dauerhafter Schlüssel | `openssl rand -hex 32` |
-| `BETTER_AUTH_SECRET` | Dauerhafter Schlüssel | `openssl rand -hex 32` |
-| `SPARKY_FITNESS_OIDC_CLIENT_ID` | Client-ID | Authentik |
-| `SPARKY_FITNESS_OIDC_CLIENT_SECRET` | Client-Secret | Authentik |
-| `SPARKY_FITNESS_EMAIL_USER` | SMTP-Benutzer | Mailgun |
-| `SPARKY_FITNESS_EMAIL_PASS` | SMTP-Passwort | Mailgun |
+| `DATABASE_PASSWORD` | PostgreSQL password | `openssl rand -base64 32` |
+| `SPARKY_FITNESS_APP_DB_PASSWORD` | Password of the app's database user | `openssl rand -base64 32` |
+| `SPARKY_FITNESS_API_ENCRYPTION_KEY` | Permanent key | `openssl rand -hex 32` |
+| `BETTER_AUTH_SECRET` | Permanent key | `openssl rand -hex 32` |
+| `SPARKY_FITNESS_OIDC_CLIENT_ID` | Client ID | Authentik |
+| `SPARKY_FITNESS_OIDC_CLIENT_SECRET` | Client secret | Authentik |
+| `SPARKY_FITNESS_EMAIL_USER` | SMTP user | Mailgun |
+| `SPARKY_FITNESS_EMAIL_PASS` | SMTP password | Mailgun |
 
-Das Datenbankpasswort gilt nur beim ersten Start mit leerem Datenordner. Bei einer bestehenden Datenbank muss es zuerst in PostgreSQL geändert werden, danach in 1Password.
+The database password only applies on the first start with an empty data directory. For an existing database, change it in PostgreSQL first and then in 1Password.
 
 ## Authentik OIDC
 

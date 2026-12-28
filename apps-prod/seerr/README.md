@@ -2,15 +2,15 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/Seerr/<Variable>`.
+All values are stored in 1Password under `op://Docker/Seerr/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DATABASE_PASSWORD` | PostgreSQL-Passwort | `openssl rand -base64 32` |
+| `DATABASE_PASSWORD` | PostgreSQL password | `openssl rand -base64 32` |
 
-Das Datenbankpasswort gilt nur beim ersten Start mit leerem Datenordner. Bei einer bestehenden Datenbank muss es zuerst in PostgreSQL geändert werden, danach in 1Password.
+The database password only applies on the first start with an empty data directory. For an existing database, change it in PostgreSQL first and then in 1Password.
 
-Seerr lädt das Datenbankpasswort beim Start aus `runtime-env`. Bei einem Update prüfen, ob das Image weiter mit `node dist/index.js` startet.
+Seerr loads the database password from `runtime-env` at startup. When updating, check that the image still starts with `node dist/index.js`.
 
 ## Authentik OIDC
 

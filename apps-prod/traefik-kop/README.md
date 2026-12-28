@@ -1,11 +1,11 @@
 # traefik-kop
 
-Meldet die Container mit `kop.enable=true` an Traefik auf `edge`.
+Publishes containers labelled `kop.enable=true` to Traefik on `edge`.
 
 ## Required values
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `REDIS_PASS` | Valkey-Passwort in 1Password `op://Docker/Traefik/REDIS_PASS` | Traefik Edge |
+| `REDIS_PASS` | Valkey password in 1Password `op://Docker/Traefik/REDIS_PASS` | Traefik Edge |
 
-Das Passwort ist auf allen Servern dasselbe wie bei `traefik-edge`. Es darf nur zusammen mit Edge geändert werden.
+The password is the same on all servers and in `traefik-edge`. Only change it together with Edge.

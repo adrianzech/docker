@@ -2,19 +2,19 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/Norish/<Variable>`.
+All values are stored in 1Password under `op://Docker/Norish/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DATABASE_PASSWORD` | PostgreSQL-Passwort | `openssl rand -hex 32` |
-| `OBSCURA_CDP_TOKEN` | Gemeinsames Token von Norish und Obscura | `openssl rand -hex 32` |
-| `MASTER_KEY` | Dauerhafter Schlüssel | `openssl rand -base64 32` |
-| `OIDC_CLIENT_ID` | Client-ID | Authentik |
-| `OIDC_CLIENT_SECRET` | Client-Secret | Authentik |
+| `DATABASE_PASSWORD` | PostgreSQL password | `openssl rand -hex 32` |
+| `OBSCURA_CDP_TOKEN` | Token shared by Norish and Obscura | `openssl rand -hex 32` |
+| `MASTER_KEY` | Permanent key | `openssl rand -base64 32` |
+| `OIDC_CLIENT_ID` | Client ID | Authentik |
+| `OIDC_CLIENT_SECRET` | Client secret | Authentik |
 
-Das Datenbankpasswort gilt nur beim ersten Start mit leerem Datenordner. Bei einer bestehenden Datenbank muss es zuerst in PostgreSQL geändert werden, danach in 1Password.
+The database password only applies on the first start with an empty data directory. For an existing database, change it in PostgreSQL first and then in 1Password.
 
-Das Datenbankpasswort steht in einer URL und darf nur URL-sichere Zeichen enthalten. `OBSCURA_CDP_TOKEN` ist in der Umgebung von Obscura sichtbar, weil Obscura keine Dateien liest.
+The database password is part of a URL and may only contain URL-safe characters. `OBSCURA_CDP_TOKEN` is visible in the Obscura environment because Obscura does not read files.
 
 ## Authentik OIDC
 

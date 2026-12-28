@@ -2,13 +2,13 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/Immich/<Variable>`.
+All values are stored in 1Password under `op://Docker/Immich/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DATABASE_PASSWORD` | PostgreSQL-Passwort | `openssl rand -base64 32` |
+| `DATABASE_PASSWORD` | PostgreSQL password | `openssl rand -base64 32` |
 
-Das Datenbankpasswort gilt nur beim ersten Start mit leerem Datenordner. Bei einer bestehenden Datenbank muss es zuerst in PostgreSQL geändert werden, danach in 1Password.
+The database password only applies on the first start with an empty data directory. For an existing database, change it in PostgreSQL first and then in 1Password.
 
 ## Authentik OIDC
 

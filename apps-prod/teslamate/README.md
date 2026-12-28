@@ -2,18 +2,18 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/TeslaMate/<Variable>`.
+All values are stored in 1Password under `op://Docker/TeslaMate/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DATABASE_PASSWORD` | PostgreSQL-Passwort | `openssl rand -base64 32` |
-| `ENCRYPTION_KEY` | Dauerhafter Schlüssel für die Tesla-Token | `openssl rand -hex 32` |
-| `GF_AUTH_GENERIC_OAUTH_CLIENT_ID` | Client-ID für Grafana | Authentik |
-| `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET` | Client-Secret für Grafana | Authentik |
+| `DATABASE_PASSWORD` | PostgreSQL password | `openssl rand -base64 32` |
+| `ENCRYPTION_KEY` | Permanent key for the Tesla tokens | `openssl rand -hex 32` |
+| `GF_AUTH_GENERIC_OAUTH_CLIENT_ID` | Client ID for Grafana | Authentik |
+| `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET` | Client secret for Grafana | Authentik |
 
-Das Datenbankpasswort gilt nur beim ersten Start mit leerem Datenordner. Bei einer bestehenden Datenbank muss es zuerst in PostgreSQL geändert werden, danach in 1Password.
+The database password only applies on the first start with an empty data directory. For an existing database, change it in PostgreSQL first and then in 1Password.
 
-Bei einem Update müssen Image, `RELEASE_VSN` und der Pfad von `env.sh` dieselbe Version nennen. Mit einem anderen `ENCRYPTION_KEY` sind die gespeicherten Tesla-Token nicht mehr lesbar.
+When updating, the image, `RELEASE_VSN` and the path of `env.sh` must all name the same version. With a different `ENCRYPTION_KEY`, the stored Tesla tokens can no longer be read.
 
 ## Grafana Authentik OAuth
 

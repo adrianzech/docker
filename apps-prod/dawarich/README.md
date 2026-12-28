@@ -2,20 +2,20 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/Dawarich/<Variable>`.
+All values are stored in 1Password under `op://Docker/Dawarich/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DATABASE_PASSWORD` | PostgreSQL-Passwort | `openssl rand -base64 32` |
-| `OIDC_CLIENT_ID` | Client-ID | Authentik |
-| `OIDC_CLIENT_SECRET` | Client-Secret | Authentik |
-| `SECRET_KEY_BASE` | Dauerhafter Rails-Schlüssel | `openssl rand -hex 64` |
-| `SMTP_PASSWORD` | SMTP-Passwort | Mailgun |
-| `SMTP_USERNAME` | SMTP-Benutzer | Mailgun |
+| `DATABASE_PASSWORD` | PostgreSQL password | `openssl rand -base64 32` |
+| `OIDC_CLIENT_ID` | Client ID | Authentik |
+| `OIDC_CLIENT_SECRET` | Client secret | Authentik |
+| `SECRET_KEY_BASE` | Permanent Rails key | `openssl rand -hex 64` |
+| `SMTP_PASSWORD` | SMTP password | Mailgun |
+| `SMTP_USERNAME` | SMTP user | Mailgun |
 
-Das Datenbankpasswort gilt nur beim ersten Start mit leerem Datenordner. Bei einer bestehenden Datenbank muss es zuerst in PostgreSQL geändert werden, danach in 1Password.
+The database password only applies on the first start with an empty data directory. For an existing database, change it in PostgreSQL first and then in 1Password.
 
-Dawarich lädt seine Secrets beim Start aus `runtime-env`.
+Dawarich loads its secrets from `runtime-env` at startup.
 
 ## Authentik OIDC
 

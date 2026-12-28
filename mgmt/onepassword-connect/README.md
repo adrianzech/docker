@@ -1,27 +1,27 @@
 # 1Password Connect
 
-Stellt doco-cd die Secrets aus dem 1Password-Tresor `Docker` bereit. Connect veröffentlicht keinen Port und ist nur im internen Netz `onepassword-connect` erreichbar.
+Provides doco-cd with the secrets from the 1Password vault `Docker`. Connect publishes no port and is only reachable in the internal `onepassword-connect` network.
 
 ## Required values
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `1password-credentials.json` | Zugangsdatei des Connect-Servers unter `/opt/docker/appdata/onepassword-connect/` auf `mgmt`, Eigentümer UID `999`, Modus `400` | 1Password |
+| `1password-credentials.json` | Credentials file of the Connect server in `/opt/docker/appdata/onepassword-connect/` on `mgmt`, owner UID `999`, mode `400` | 1Password |
 
-Die Datei gehört nicht ins Repo. Eine Kopie außerhalb des Tresors `Docker` aufbewahren.
+Do not commit this file. Keep a copy outside the `Docker` vault.
 
-## Status prüfen
+## Check the status
 
-Connect lädt den Tresor erst nach der ersten Anfrage mit gültigem Token. Die Ausgabe muss den Tresor `Docker` enthalten. Direkt nach dem ersten Start kann das einige Sekunden dauern.
+Connect only loads the vault after the first request with a valid token. The output must contain the `Docker` vault. Right after the first start this can take a few seconds.
 
 ```sh
 IP=$(docker inspect onepassword-connect-api -f '{{(index .NetworkSettings.Networks "onepassword-connect").IPAddress}}')
 sudo sed 's/^/Authorization: Bearer /' /opt/docker/appdata/doco-cd/connect-token | curl -s -H @- http://$IP:8080/v1/vaults
 ```
 
-## Start ohne doco-cd
+## Start without doco-cd
 
-Nach einem Neustart von `mgmt` starten die Container von selbst. Fehlen sie, `compose.yaml` nach `/opt/bootstrap/onepassword-connect/` kopieren:
+The containers start on their own after a reboot of `mgmt`. If they are missing, copy `compose.yaml` to `/opt/bootstrap/onepassword-connect/`:
 
 ```sh
 sudo docker compose -p onepassword-connect -f /opt/bootstrap/onepassword-connect/compose.yaml up -d

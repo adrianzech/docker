@@ -4,6 +4,6 @@
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `BESZEL_AGENT_TOKEN` | Registrierungstoken in 1Password `op://Docker/Beszel Agent/BESZEL_AGENT_TOKEN` | Beszel |
+| `BESZEL_AGENT_TOKEN` | Registration token in 1Password `op://Docker/Beszel Agent/BESZEL_AGENT_TOKEN` | Beszel |
 
-`KEY` in `compose.yaml` ist der öffentliche Schlüssel des Hubs und kein Secret.
+`KEY` in `compose.yaml` is the public key of the hub, not a secret.

@@ -4,11 +4,11 @@
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `htpasswd` | Datei unter `/opt/docker/appdata/webdav/` auf `apps-prod`, Benutzer `floccus` | `htpasswd -cB` |
+| `htpasswd` | File in `/opt/docker/appdata/webdav/` on `apps-prod`, user `floccus` | `htpasswd -cB` |
 
-## Einrichtung
+## Setup
 
-Vor dem ersten Start auf `apps-prod` ausführen. Eine vorhandene `htpasswd` bleibt unverändert.
+Run this on `apps-prod` before the first start. An existing `htpasswd` stays unchanged.
 
 ```sh
 sudo install -d -m 0700 -o 1009 -g 1009 /opt/docker/appdata/webdav/data /opt/docker/appdata/webdav/data/floccus
@@ -18,4 +18,4 @@ sudo chown 1009:1009 /opt/docker/appdata/webdav/htpasswd
 
 ## floccus
 
-WebDAV-Profil mit der Adresse `https://webdav.zech.co/`, dem Benutzer aus `htpasswd` und dem Pfad `floccus/bookmarks.xbel` im Format XBEL anlegen. Ohne Anmeldung antwortet die Adresse mit `401`.
+Create a WebDAV profile with the address `https://webdav.zech.co/`, the user from `htpasswd` and the path `floccus/bookmarks.xbel` in XBEL format. Without a login, the address responds with `401`.

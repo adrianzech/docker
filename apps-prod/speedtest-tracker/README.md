@@ -2,13 +2,13 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/Speedtest Tracker/<Variable>`.
+All values are stored in 1Password under `op://Docker/Speedtest Tracker/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DATABASE_PASSWORD` | PostgreSQL-Passwort | `openssl rand -base64 32` |
-| `APP_KEY` | Dauerhafter Schlüssel mit dem Präfix `base64:` | `printf 'base64:%s\n' "$(openssl rand -base64 32)"` |
-| `MAIL_USERNAME` | SMTP-Benutzer | Mailgun |
-| `MAIL_PASSWORD` | SMTP-Passwort | Mailgun |
+| `DATABASE_PASSWORD` | PostgreSQL password | `openssl rand -base64 32` |
+| `APP_KEY` | Permanent key with the prefix `base64:` | `printf 'base64:%s\n' "$(openssl rand -base64 32)"` |
+| `MAIL_USERNAME` | SMTP user | Mailgun |
+| `MAIL_PASSWORD` | SMTP password | Mailgun |
 
-Das Datenbankpasswort gilt nur beim ersten Start mit leerem Datenordner. Bei einer bestehenden Datenbank muss es zuerst in PostgreSQL geändert werden, danach in 1Password.
+The database password only applies on the first start with an empty data directory. For an existing database, change it in PostgreSQL first and then in 1Password.

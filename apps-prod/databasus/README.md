@@ -2,6 +2,6 @@
 
 ## Required values
 
-Keine. Dieser Stack braucht keine Secrets und keine Variablen.
+None. This stack needs no secrets and no variables.
 
-Sichert die Datenbanken, die am Netz `database-backup` hängen. Ziele und Zugangsdaten stehen in `/opt/docker/appdata/databasus` auf `apps-prod`.
+Backs up the databases attached to the `database-backup` network. Targets and credentials are stored in `/opt/docker/appdata/databasus` on `apps-prod`.

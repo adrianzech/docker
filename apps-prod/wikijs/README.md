@@ -2,15 +2,15 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/Wiki.js/<Variable>`.
+All values are stored in 1Password under `op://Docker/Wiki.js/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DB_PASS` | PostgreSQL-Passwort | `openssl rand -hex 32` |
+| `DB_PASS` | PostgreSQL password | `openssl rand -hex 32` |
 
-Das Datenbankpasswort gilt nur beim ersten Start mit leerem Datenordner. Bei einer bestehenden Datenbank muss es zuerst in PostgreSQL geändert werden, danach in 1Password.
+The database password only applies on the first start with an empty data directory. For an existing database, change it in PostgreSQL first and then in 1Password.
 
-Nur bei einer neuen, leeren Datenbank braucht Wiki.js zusätzlich `ADMIN_EMAIL` und `ADMIN_PASS`.
+Only with a new, empty database, Wiki.js also needs `ADMIN_EMAIL` and `ADMIN_PASS`.
 
 ## Authentik OIDC
 

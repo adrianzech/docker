@@ -2,20 +2,20 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/Tracearr/<Variable>`.
+All values are stored in 1Password under `op://Docker/Tracearr/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `DATABASE_PASSWORD` | PostgreSQL-Passwort | `openssl rand -hex 32` |
-| `JWT_SECRET` | Dauerhafter Schlüssel | `openssl rand -hex 32` |
-| `COOKIE_SECRET` | Dauerhafter Schlüssel | `openssl rand -hex 32` |
-| `BETTER_AUTH_SECRET` | Dauerhafter Schlüssel | `openssl rand -hex 32` |
-| `OIDC_CLIENT_ID` | Client-ID | Authentik |
-| `OIDC_CLIENT_SECRET` | Client-Secret | Authentik |
+| `DATABASE_PASSWORD` | PostgreSQL password | `openssl rand -hex 32` |
+| `JWT_SECRET` | Permanent key | `openssl rand -hex 32` |
+| `COOKIE_SECRET` | Permanent key | `openssl rand -hex 32` |
+| `BETTER_AUTH_SECRET` | Permanent key | `openssl rand -hex 32` |
+| `OIDC_CLIENT_ID` | Client ID | Authentik |
+| `OIDC_CLIENT_SECRET` | Client secret | Authentik |
 
-Das Datenbankpasswort gilt nur beim ersten Start mit leerem Datenordner. Bei einer bestehenden Datenbank muss es zuerst in PostgreSQL geändert werden, danach in 1Password.
+The database password only applies on the first start with an empty data directory. For an existing database, change it in PostgreSQL first and then in 1Password.
 
-Das Datenbankpasswort steht in einer URL und darf nur URL-sichere Zeichen enthalten.
+The database password is part of a URL and may only contain URL-safe characters.
 
 ## Authentik OIDC
 

@@ -4,12 +4,12 @@
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `OIDC_CLIENT_ID` | Authentik-Client-ID in 1Password `op://Docker/Profilarr/OIDC_CLIENT_ID` | Authentik |
-| `OIDC_CLIENT_SECRET` | Authentik-Client-Secret in 1Password `op://Docker/Profilarr/OIDC_CLIENT_SECRET` | Authentik |
+| `OIDC_CLIENT_ID` | Authentik client ID in 1Password `op://Docker/Profilarr/OIDC_CLIENT_ID` | Authentik |
+| `OIDC_CLIENT_SECRET` | Authentik client secret in 1Password `op://Docker/Profilarr/OIDC_CLIENT_SECRET` | Authentik |
 
 ## Authentik OIDC
 
-| Einstellung in Authentik | Wert |
+| Authentik setting | Value |
 | --- | --- |
-| Provider und Anwendung | Profilarr |
-| Redirect-URI, Modus Strict, Typ Authorization | `https://profilarr.zech.co/auth/oidc/callback` |
+| Provider/application | Profilarr |
+| Redirect URI (Strict Authorization) | `https://profilarr.zech.co/auth/oidc/callback` |

@@ -2,25 +2,25 @@
 
 ## Required values
 
-Alle Werte liegen in 1Password unter `op://Docker/Dynacat/<Variable>`.
+All values are stored in 1Password under `op://Docker/Dynacat/<Variable>`.
 
 | Variable | Value | Generate |
 | --- | --- | --- |
-| `FASTMAIL_CALDAV_URL` | CalDAV-URL des Kalenders | Fastmail |
-| `FASTMAIL_USERNAME` | Benutzer | Fastmail |
-| `FASTMAIL_APP_PASSWORD` | App-Passwort mit Kalenderzugriff | Fastmail |
-| `DYNACAT_AUTH_SECRET` | Schlüssel für Sitzungen | `openssl rand 64 \| openssl base64 -A` |
-| `DYNACAT_OIDC_CLIENT_ID` | Client-ID | Authentik |
-| `DYNACAT_OIDC_CLIENT_SECRET` | Client-Secret | Authentik |
-| `SONARR_API_KEY` | API-Key | Sonarr |
-| `RADARR_API_KEY` | API-Key | Radarr |
-| `FRESHRSS_UNREAD_FEED_URL` | Feed-URL der ungelesenen Artikel mit Token | FreshRSS |
-| `FORGEJO_TOKEN` | Token mit Leserecht auf Repositorys | Forgejo |
-| `GRIDTIME_API_KEY` | API-Key | Gridtime |
-| `PAPERLESS_API_TOKEN` | Token mit Leserecht auf Dokumente | Paperless |
-| `KARAKEEP_API_KEY` | API-Key für die private Liste | Karakeep |
+| `FASTMAIL_CALDAV_URL` | CalDAV URL of the calendar | Fastmail |
+| `FASTMAIL_USERNAME` | Username | Fastmail |
+| `FASTMAIL_APP_PASSWORD` | App password with calendar access | Fastmail |
+| `DYNACAT_AUTH_SECRET` | Session key | `openssl rand 64 \| openssl base64 -A` |
+| `DYNACAT_OIDC_CLIENT_ID` | Client ID | Authentik |
+| `DYNACAT_OIDC_CLIENT_SECRET` | Client secret | Authentik |
+| `SONARR_API_KEY` | API key | Sonarr |
+| `RADARR_API_KEY` | API key | Radarr |
+| `FRESHRSS_UNREAD_FEED_URL` | Feed URL of the unread articles, including the token | FreshRSS |
+| `FORGEJO_TOKEN` | Token with read access to repositories | Forgejo |
+| `GRIDTIME_API_KEY` | API key | Gridtime |
+| `PAPERLESS_API_TOKEN` | Token with read access to documents | Paperless |
+| `KARAKEEP_API_KEY` | API key for the private list | Karakeep |
 
-Dynacat lädt seine Secrets beim Start aus `runtime-env`. Die Seiten, das CSS und die CalDAV-Brücke stehen in `configs.yaml`. Dort wird jedes `$` als `$$` geschrieben, weil Compose sonst eine Variable ersetzt. Nach einer Änderung an `localize-de` die Versionsnummer in `document.head` erhöhen.
+Dynacat loads its secrets from `runtime-env` at startup. The pages, the CSS and the CalDAV bridge are defined in `configs.yaml`. Write every `$` there as `$$`, otherwise Compose substitutes a variable. After changing `localize-de`, increase the version number in `document.head`.
 
 ## Authentik OIDC
 

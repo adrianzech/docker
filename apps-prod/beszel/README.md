@@ -2,13 +2,13 @@
 
 ## Required values
 
-Keine. Dieser Stack braucht keine Secrets und keine Variablen.
+None. This stack needs no secrets and no variables.
 
 ## Authentik OAuth
 
-Client-ID und Client-Secret werden in den Einstellungen von Beszel eingetragen.
+Enter the client ID and client secret in the Beszel settings.
 
-| Einstellung in Authentik | Wert |
+| Authentik setting | Value |
 | --- | --- |
-| Provider und Anwendung | Beszel |
-| Redirect-URI, Modus Strict, Typ Authorization | `https://beszel.zech.co/api/oauth2-redirect` |
+| Provider/application | Beszel |
+| Redirect URI (Strict Authorization) | `https://beszel.zech.co/api/oauth2-redirect` |
