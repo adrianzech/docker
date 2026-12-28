@@ -30,6 +30,10 @@ services:
         target: /root/.docker/contexts/meta/bbe0b56ca1f8ec931806e944f86a1a72dc2425ce256fba2a4d3dc506d044a00f/meta.json
       - source: context-apps-prod
         target: /root/.docker/contexts/meta/f6020b857f749da7be378be4246114da33aefac36901aab848045bd7f7f16d8f/meta.json
+      - source: context-git
+        target: /root/.docker/contexts/meta/9a881b9b9f23849475296a8cd768ea1965bc3152df7118e60c145975af6aa58a/meta.json
+      - source: context-edge
+        target: /root/.docker/contexts/meta/a1cb100f57e971cacf269e7c26e4630a25a8e9d4bdd35e32df1a80b66b896254/meta.json
     volumes:
       - /opt/docker/appdata/doco-cd/ssh/id_ed25519:/root/.ssh/id_ed25519:ro
       - type: bind
@@ -57,6 +61,12 @@ configs:
 
   context-apps-prod:
     file: ./contexts/apps-prod.json
+
+  context-git:
+    file: ./contexts/git.json
+
+  context-edge:
+    file: ./contexts/edge.json
 
 networks:
   connect:

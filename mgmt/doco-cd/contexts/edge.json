@@ -1,0 +1,1 @@
+{"Name":"edge","Metadata":{},"Endpoints":{"docker":{"Host":"ssh://doco-cd@10.0.20.100","SkipTLSVerify":false}}}

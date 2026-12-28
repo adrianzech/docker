@@ -42,7 +42,7 @@ sudo chmod 600 /home/doco-cd/.ssh/authorized_keys
 sudo stat -c '%U:%G %a %n' /home/doco-cd/.ssh /home/doco-cd/.ssh/authorized_keys
 ```
 
-Der Schlüssel erlaubt nur den Docker-Zugriff und keine Shell. Docker-Zugriff entspricht trotzdem Root-Rechten auf dem Zielserver. Die Firewall muss SSH von `10.0.10.100` zu `apps-dev` (`10.0.40.100`) und `apps-prod` (`10.0.30.100`) erlauben.
+Der Schlüssel erlaubt nur den Docker-Zugriff und keine Shell. Docker-Zugriff entspricht trotzdem Root-Rechten auf dem Zielserver. Die Firewall muss SSH von `10.0.10.100` zu `apps-dev` (`10.0.40.100`), `apps-prod` (`10.0.30.100`), `git` (`10.0.30.110`) und `edge` (`10.0.20.100`) erlauben.
 
 ### 4. Hostkeys eintragen
 
@@ -50,7 +50,7 @@ Auf `mgmt` ausführen, die Fingerprints mit den Servern vergleichen und die Zeil
 
 ```sh
 ssh-keyscan -p 2222 git.zech.co
-ssh-keyscan -t ed25519 10.0.40.100 10.0.30.100
+ssh-keyscan -t ed25519 10.0.40.100 10.0.30.100 10.0.30.110 10.0.20.100
 ```
 
 ### 5. Starten
@@ -71,6 +71,8 @@ docker compose -p doco-cd ps
 docker compose -p doco-cd logs -f
 docker compose -p doco-cd exec doco-cd ssh -T doco-cd@10.0.40.100 docker system dial-stdio </dev/null; echo $?
 docker compose -p doco-cd exec doco-cd ssh -T doco-cd@10.0.30.100 docker system dial-stdio </dev/null; echo $?
+docker compose -p doco-cd exec doco-cd ssh -T doco-cd@10.0.30.110 docker system dial-stdio </dev/null; echo $?
+docker compose -p doco-cd exec doco-cd ssh -T doco-cd@10.0.20.100 docker system dial-stdio </dev/null; echo $?
 ```
 
 ## Weitere Server
@@ -78,7 +80,7 @@ docker compose -p doco-cd exec doco-cd ssh -T doco-cd@10.0.30.100 docker system 
 Für jeden Server einen Hostkey in `known_hosts`, eine Datei wie `contexts/apps-dev.json` und in `compose.yaml` einen Eintrag wie `context-apps-dev` ergänzen. Der Ordnername unter `contexts/meta/` ist der SHA-256 des Namens:
 
 ```sh
-printf %s edge | sha256sum
+printf %s apps-dev | sha256sum
 ```
 
 Erst wenn die SSH-Prüfung `0` ausgibt, den Server in `.doco-cd.yml` zusammen mit dem ersten Stack-Ordner ergänzen. Ist ein Server nicht erreichbar, schlagen nur seine Stacks fehl.

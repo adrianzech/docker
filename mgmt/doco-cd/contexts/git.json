@@ -1,0 +1,1 @@
+{"Name":"git","Metadata":{},"Endpoints":{"docker":{"Host":"ssh://doco-cd@10.0.30.110","SkipTLSVerify":false}}}
