@@ -1,0 +1,4 @@
+services:
+  doco-cd-test:
+    image: caronc/apprise:does-not-exist
+    restart: unless-stopped
