@@ -25,7 +25,7 @@ services:
 
   wiki:
     container_name: wikijs-wiki
-    image: ghcr.io/requarks/wiki:3.13.0
+    image: ghcr.io/requarks/wiki:3.14.0
     restart: unless-stopped
     command: ["node", "--no-experimental-webstorage", "backend"]
     healthcheck:
