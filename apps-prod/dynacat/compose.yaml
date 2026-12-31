@@ -47,7 +47,7 @@ services:
 
   dynacat:
     container_name: dynacat
-    image: panonim/dynacat:3.0.4
+    image: panonim/dynacat:3.0.5
     restart: unless-stopped
     command: ["--env-file=/run/secrets/runtime.env"]
     security_opt:
